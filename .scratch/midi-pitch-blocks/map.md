@@ -16,11 +16,12 @@ A working v1 VST3 (+ Standalone with ASIO) that loads in REAPER on Windows, pitc
 - Build: `cmd.exe /c build.bat [Release|Debug]` (UI first: `cmd.exe /c "cd /d D:\repos\llm\vst\ui && npm run build"`). VST3 lands in `%LOCALAPPDATA%\Programs\Common\VST3`. Validate: `D:\SDKs\pluginval\pluginval.exe --strictness-level 10 --skip-gui-tests --validate <vst3>`.
 - Research findings live in `.scratch/midi-pitch-blocks/research/<slug>.md` (no git branches; local tracker).
 
-## Next session (agreed 2026-10-07)
+## Next session (updated 2026-10-08)
 
-1. ~~09~~ done.
-2. ~~12~~ done.
-3. ~~13~~ done. Remaining frontier: 10 (Musical Duration), 11 (pitch control signal).
+Done: 09, 12, 13. Frontier, in order:
+1. Grill 10 (Musical Duration: note values, tempo source, stopped transport, tempo change mid-Block, Standalone tempo).
+2. Grill 11 (pitch control signal: control rate, snap smoothing, clamp, Mix latency alignment). Engine default (Signalsmith) may be revisited here.
+UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
 
