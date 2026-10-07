@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ShiftKey</title>
+    <style>
+      body { margin: 0; padding: 24px; background: #111; color: #eee; font: 14px system-ui, sans-serif; user-select: none; }
+      h1 { font-size: 18px; margin: 0 0 16px; }
+      label { display: block; margin: 12px 0 4px; }
+      input[type=range] { width: 100%; }
+      .row { display: flex; gap: 24px; margin-top: 16px; }
+      .box { flex: 1; padding: 12px; background: #222; border-radius: 6px; }
+      .big { font-size: 28px; }
+    </style>
+  </head>
+  <body>
+    <h1 id="ver">ShiftKey</h1>
+    <label>Gain <span id="gainVal"></span> dB</label>
+    <input id="gain" type="range" min="0" max="1" step="0.001" />
+    <div class="row">
+      <div class="box">Last note<div class="big" id="note">–</div></div>
+      <div class="box">Note-ons<div class="big" id="count">0</div></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,63 @@
+# Map: ShiftKey (wayfinder:map)
+
+## Destination
+
+A working v1 VST3 (+ Standalone with ASIO) that loads in REAPER on Windows, pitch-shifts polyphonic guitar, and lets MIDI notes trigger Blocks (Breakpoint-Curve pitch moves with fixed Durations) instead of drawing automation. Custom WebView UI from day one.
+
+## Notes
+
+- Domain glossary: `CONTEXT.md` at repo root. Consult `/domain-modeling` when touching the model.
+- Decisions default to `/grilling` via AskUserQuestion, one question at a time, with a recommendation.
+- Stack decided: JUCE 9.0.3 (same minimums as JUCE 8) + WebView2 editor (HTML/JS, Vite), C++17 DSP, CMake + Ninja + MSVC 14.29 (VS2019 Build Tools) driven from WSL via `cmd.exe` + `vcvars64.bat`. Project lives on `D:\repos\llm\vst`.
+- License: GPLv3, personal/open source. All GPL-compatible engines allowed.
+- Engine behind a thin interface; Signalsmith Stretch first, Rubber Band R3 second, A/B by ear in REAPER.
+- Test host: REAPER (installed, config in `%APPDATA%\REAPER`). Plugin output dir: `C:\Program Files\Common Files\VST3`.
+- Ponytail + caveman modes active for this effort: shortest working diff, terse prose.
+- Build: `cmd.exe /c build.bat [Release|Debug]` (UI first: `cmd.exe /c "cd /d D:\repos\llm\vst\ui && npm run build"`). VST3 lands in `%LOCALAPPDATA%\Programs\Common\VST3`. Validate: `D:\SDKs\pluginval\pluginval.exe --strictness-level 10 --skip-gui-tests --validate <vst3>`.
+- Research findings live in `.scratch/midi-pitch-blocks/research/<slug>.md` (no git branches; local tracker).
+
+## Decisions so far
+
+- [Destination = working v1 in REAPER] — not spec-only, not PoC (grilled 2026-10-07).
+- [Polyphonic input first] — mono engine later (fog).
+- [GPLv3 personal/open source] — JUCE free, all engines allowed.
+- [Engine: abstract interface, try two] — Signalsmith then Rubber Band, A/B in REAPER.
+- [Build on Windows MSVC from WSL] — verified `cl.exe` 19.29 runs via `cmd.exe`+`vcvars64.bat`; ASIO required for Standalone.
+- [Block = complete normalized curve] — played over a Duration, not stretched to note length.
+- [Amount baked into Block] — Block = Shape + Amount; Chromatic Layout generator covers "note number = interval".
+- [Fixed Duration only in v1] — ms or musical; Global Duration + per-Block override. Lookahead "stretch to note" mode = fog.
+- [Note gates] — note-off snaps to Base Pitch; note longer than Duration holds at curve end.
+- [Note Stack] — last note wins; release falls back to the previous held note at its own clock position.
+- [Breakpoint Curve is the only Shape type] — presets are breakpoint sets with per-segment curvature.
+- [Global controls v1] — Base Pitch ±24 st + fine cents, Mix, Formant toggle.
+- [Custom UI from day one] — JUCE 8 WebView2, HTML/JS.
+- [v1 extras] — MIDI Learn for Bindings, live pitch display.
+- [Plugin name: ShiftKey] — chosen via brand-naming screen (SMILE/SCRATCH, collision search); "Whammy" is a DigiTech trademark, avoided. Codes Llmv/Shky.
+- [Signalsmith Stretch: fit for real-time guitar pitch shift](issues/01-signalsmith-stretch.md) — MIT, tag 1.4.0, header-only, drop-in API; 120 ms default latency (tunable ~43 ms), no transient preservation, no internal smoothing. Needs CMake ≥ 3.24.
+- [Rubber Band R3: real-time use and MSVC build](issues/02-rubber-band-r3.md) — v4.0.0, GPLv2+, use `RubberBandLiveShifter` (512-frame blocks, ~53 ms @48k), single-file build no deps, we write the CMake target.
+- [JUCE 8 toolchain requirements vs this machine](issues/04-toolchain-requirements.md) — VS2019 OK; need CMake ≥ 3.24 (winget Kitware.CMake); use JUCE 9.0.3 submodule; WebView2 NuGet via PowerShell Install-Package; pluginval 1.0.4; ASIO + VST3 SDKs bundled in JUCE.
+- [REAPER: feeding MIDI notes to a VST3 effect](issues/06-reaper-midi-to-fx.md) — `NEEDS_MIDI_INPUT TRUE` only; REAPER routes a MIDI item on the same track to FX with no setup; sample-accurate; clear Note Stack on note-off/CC123/transport stop/reset.
+- [JUCE 8 WebView2 editor on Windows via CMake](issues/03-juce8-webview-windows.md) — `NEEDS_WEBVIEW2` + static-linking define; SDK from NuGet cache; IE fallback if runtime missing (detect + warn); `@juce-framework/webview` npm pkg with JUCE 9; Vite dev URL in debug; **no Windows keyboard-forwarding fix exists**.
+
+## Not yet specified
+
+- Lookahead mode ("stretch Shape to actual note length" via reported latency). Revisit after v1 feels right.
+- Monophonic engine (pitch-tracking PSOLA class) and a mono/poly switch.
+- Velocity scales Amount (per-Block toggle).
+- Block option: start new curve from current pitch instead of Base Pitch.
+- Release ramp instead of snap on note-off.
+- Per-Block Mix / harmonizer voices (dry + shifted stacked).
+- MIDI CC / pitch-bend passthrough or modulation of Amount.
+- How "instant" Shapes and snaps are smoothed to avoid artifacts (depends on engine behaviour found in A/B).
+- Test strategy: pluginval, offline render regression of a MIDI+guitar fixture.
+- WebView keyboard focus: how the editor hands DAW shortcuts (space, etc.) back to the host; no JUCE fix on Windows, needs UI-side mitigation.
+- Standalone app details beyond "ASIO works" (device selection UI, MIDI input device).
+
+## Out of scope
+
+- [Obtain Steinberg ASIO SDK](issues/05-asio-sdk.md) — closed: JUCE ≥ 8.0.11 bundles ASIO headers under GPLv3, nothing to download.
+
+- Commercial distribution, installer, code signing, licensing.
+- macOS / Linux builds, AU / AAX / CLAP exports.
+- Native JUCE Component UI (WebView chosen).
+- Writing our own pitch-shift algorithm.

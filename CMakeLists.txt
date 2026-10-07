@@ -1,0 +1,52 @@
+cmake_minimum_required(VERSION 3.24)
+project(ShiftKey VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# WebView2 SDK (NuGet layout) - must be set before juce_add_plugin
+set(JUCE_WEBVIEW2_PACKAGE_LOCATION "D:/SDKs/WebView2" CACHE PATH "Folder containing Microsoft.Web.WebView2.<ver>/")
+
+add_subdirectory(external/JUCE)
+
+juce_add_plugin(ShiftKey
+    COMPANY_NAME "llm-vst"
+    PLUGIN_MANUFACTURER_CODE Llmv
+    PLUGIN_CODE Shky
+    PRODUCT_NAME "ShiftKey"
+    FORMATS VST3 Standalone
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    NEEDS_WEBVIEW2 TRUE
+    COPY_PLUGIN_AFTER_BUILD TRUE
+    VST3_COPY_DIR "$ENV{LOCALAPPDATA}/Programs/Common/VST3")
+
+# UI bundle produced by `npm run build` in ui/ (see build.bat)
+juce_add_binary_data(ShiftKeyAssets SOURCES
+    ui/dist/index.html
+    ui/dist/index.js)
+
+target_sources(ShiftKey PRIVATE
+    src/PluginProcessor.cpp
+    src/PluginEditor.cpp)
+
+target_compile_definitions(ShiftKey PRIVATE
+    JUCE_WEB_BROWSER=1
+    JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
+    JUCE_USE_CURL=0
+    JUCE_ASIO=1
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    SK_DEV_SERVER=$<IF:$<CONFIG:Debug>,1,0>)
+
+target_link_libraries(ShiftKey
+    PRIVATE
+        ShiftKeyAssets
+        juce::juce_audio_utils
+        juce::juce_audio_processors
+        juce::juce_gui_extra
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags)

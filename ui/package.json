@@ -1,0 +1,16 @@
+{
+  "name": "shiftkey-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173 --strictPort",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@juce-framework/webview": "file:../external/JUCE/modules/juce_gui_extra/native/typescript/webview-interop"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}
