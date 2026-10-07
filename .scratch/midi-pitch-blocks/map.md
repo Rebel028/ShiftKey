@@ -16,6 +16,12 @@ A working v1 VST3 (+ Standalone with ASIO) that loads in REAPER on Windows, pitc
 - Build: `cmd.exe /c build.bat [Release|Debug]` (UI first: `cmd.exe /c "cd /d D:\repos\llm\vst\ui && npm run build"`). VST3 lands in `%LOCALAPPDATA%\Programs\Common\VST3`. Validate: `D:\SDKs\pluginval\pluginval.exe --strictness-level 10 --skip-gui-tests --validate <vst3>`.
 - Research findings live in `.scratch/midi-pitch-blocks/research/<slug>.md` (no git branches; local tracker).
 
+## Next session (agreed 2026-10-07)
+
+1. Grill ticket 09 (data model + state), one question at a time.
+2. Then 12 (MIDI input rules + per-DAW routing recipe).
+3. Then 13: UI mock variants. **UI is not designed yet** — the current editor (engine select, pitch slider, formant checkbox) is only the engine A/B stub, not a design. Requirements and look are decided in 13.
+
 ## Decisions so far
 
 - [Engine A/B: no winner, keep all three switchable](issues/08-engine-ab-listen.md) — Signalsmith 120 ms, Signalsmith LowLat ~40 ms, Rubber Band LiveShifter ~53 ms behind `PitchShifter`; user heard no clear difference on guitar; default Signalsmith; revisit when Blocks drive pitch (11).
