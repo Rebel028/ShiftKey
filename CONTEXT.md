@@ -34,6 +34,9 @@ The association of one Block to one MIDI note number. Playing that note triggers
 ### Note Stack
 The ordered set of currently held bound notes. The most recently pressed note's Block is the Active Block; releasing it makes the next most recent held note's Block active again, at the position its own clock has reached. Releasing the last held note returns pitch to Base Pitch.
 
+### MIDI Learn
+Arming one Block so the next incoming note (after the MIDI Channel filter) becomes its Binding's note. The learning note only binds, it does not play. If that note already has a Binding, its Block is replaced. Notes without a Binding are ignored by playback.
+
 ### Layout
 A set of Bindings plus the Layout's own Shapes. Blocks reference a Shape of their Layout by id, so editing that Shape changes every Block using it. The user's working set of what each note does. A Layout (with its Global Duration) is what a user preset file holds; Base Pitch, Mix, Formant and engine stay with the project. Layouts can be generated once by a generator that writes ordinary Bindings, e.g. the Chromatic Layout: one Shape spread across the keyboard, each note's Block Amount = that note's interval from a chosen reference note.
 
