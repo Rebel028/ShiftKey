@@ -1,0 +1,104 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Curvature Prototype</title>
+<style>
+body{background:#16181c;color:#d8dbe0;font:14px system-ui,sans-serif;margin:16px}
+.wrap{display:flex;gap:24px;flex-wrap:wrap}
+.ed{flex:1 1 600px;max-width:640px}
+canvas{background:#1e2127;border:1px solid #333;display:block;width:100%;max-width:600px;cursor:crosshair}
+pre{background:#1e2127;padding:8px;font-size:12px;max-height:320px;overflow:auto}
+button{background:#2d6cdf;color:#fff;border:0;padding:6px 14px;margin:6px 0;cursor:pointer}
+h2{font-size:16px;margin:8px 0}.hint{color:#888;font-size:12px}
+</style></head><body>
+<p class="hint">Drag points. Double-click empty area = add point; double-click point = remove (not endpoints).</p>
+<div class="wrap">
+ <div class="ed"><h2>A) Scalar tension</h2><div class="hint">Drag segment body or its midpoint handle vertically.</div>
+  <canvas id="cA" width="600" height="300"></canvas><button id="pA">play</button> <span id="sA"></span><pre id="jA"></pre></div>
+ <div class="ed"><h2>B) Bezier handles</h2><div class="hint">Drag the square handles. Handle x stays within segment (and c1 before c2).</div>
+  <canvas id="cB" width="600" height="300"></canvas><button id="pB">play</button> <span id="sB"></span><pre id="jB"></pre></div>
+</div>
+<script>
+const W=600,H=300,P=20;
+const X=t=>P+t*(W-2*P), Y=v=>H/2-v*(H/2-P);
+const T=x=>(x-P)/(W-2*P), V=y=>(H/2-y)/(H/2-P);
+const clamp=(a,lo,hi)=>Math.max(lo,Math.min(hi,a));
+const r3=n=>Math.round(n*1000)/1000;
+const START=[[0,0],[0.4,1],[0.7,-0.3],[1,0.5]];
+
+// tension: u in 0..1 -> u^(2^(3k)); k=1 -> u^8 (slow start), k=-1 -> u^(1/8) (fast start)
+const shapeA=(u,k)=>Math.pow(u,Math.pow(2,3*k));
+
+function makeEditor(id,mode){
+  const cv=document.getElementById('c'+id),cx=cv.getContext('2d');
+  // pts: {t,v}; segs[i] between pts[i],pts[i+1]. A: {k}. B: {a:{f,v},b:{f,v}} f=fraction of segment span
+  const pts=START.map(([t,v])=>({t,v}));
+  const lin=(p,q)=>({a:{f:1/3,v:p.v+(q.v-p.v)/3},b:{f:2/3,v:p.v+2*(q.v-p.v)/3}});
+  const newSeg=(p,q)=>mode==='A'?{k:0}:lin(p,q);
+  let segs=pts.slice(1).map((q,i)=>newSeg(pts[i],q));
+  let dot=null,drag=null;
+
+  const hAbs=(i,h)=>({t:pts[i].t+h.f*(pts[i+1].t-pts[i].t),v:h.v});
+  function bez(i,s){const p=pts[i],q=pts[i+1],a=hAbs(i,segs[i].a),b=hAbs(i,segs[i].b),m=1-s;
+    return{t:m*m*m*p.t+3*m*m*s*a.t+3*m*s*s*b.t+s*s*s*q.t, v:m*m*m*p.v+3*m*m*s*a.v+3*m*s*s*b.v+s*s*s*q.v};}
+  function evalAt(t){
+    let i=0;while(i<segs.length-1&&t>pts[i+1].t)i++;
+    const p=pts[i],q=pts[i+1],span=q.t-p.t||1e-9;
+    if(mode==='A')return p.v+(q.v-p.v)*shapeA(clamp((t-p.t)/span,0,1),segs[i].k);
+    let lo=0,hi=1;for(let n=0;n<30;n++){const m=(lo+hi)/2;bez(i,m).t<t?lo=m:hi=m;} // ponytail: bisection, fine for x-monotonic segs
+    return bez(i,(lo+hi)/2).v;
+  }
+  const midA=i=>{const p=pts[i],q=pts[i+1];return{t:(p.t+q.t)/2,v:p.v+(q.v-p.v)*shapeA(0.5,segs[i].k)};};
+
+  function draw(){
+    cx.clearRect(0,0,W,H);cx.lineWidth=1;
+    for(const v of[-1,-0.5,0.5,1]){cx.strokeStyle='#2c3038';line(X(0),Y(v),X(1),Y(v));}
+    for(const t of[0,.25,.5,.75,1]){cx.strokeStyle='#2c3038';line(X(t),Y(-1),X(t),Y(1));}
+    cx.strokeStyle='#777';cx.lineWidth=1.5;line(X(0),Y(0),X(1),Y(0));
+    cx.fillStyle='#777';cx.font='11px sans-serif';cx.fillText('Base Pitch',X(0)+4,Y(0)-4);
+    cx.strokeStyle='#4fc3f7';cx.lineWidth=2.5;cx.beginPath();
+    for(let x=0;x<=W-2*P;x++){const t=x/(W-2*P),y=Y(evalAt(t));x?cx.lineTo(X(t),y):cx.moveTo(X(t),y);}
+    cx.stroke();
+    if(mode==='A')segs.forEach((s,i)=>{const m=midA(i);circle(X(m.t),Y(m.v),5,'#ffb74d',false);
+      cx.fillStyle='#ffb74d';cx.fillText(s.k.toFixed(2),X(m.t)+8,Y(m.v)+12);});
+    else segs.forEach((s,i)=>{for(const[h,end]of[[s.a,i],[s.b,i+1]]){const a=hAbs(i,h);
+      cx.strokeStyle='#ffb74d88';cx.lineWidth=1;line(X(pts[end].t),Y(pts[end].v),X(a.t),Y(a.v));
+      cx.fillStyle='#ffb74d';cx.fillRect(X(a.t)-4,Y(a.v)-4,8,8);}});
+    pts.forEach((p,i)=>circle(X(p.t),Y(p.v),6,(i==0||i==pts.length-1)?'#e57373':'#fff',true));
+    if(dot!=null)circle(X(dot),Y(evalAt(dot)),7,'#81c784',true);
+    document.getElementById('j'+id).textContent=JSON.stringify(mode==='A'
+      ?{points:pts.map(p=>[r3(p.t),r3(p.v)]),tension:segs.map(s=>r3(s.k))}
+      :{points:pts.map(p=>[r3(p.t),r3(p.v)]),handles:segs.map(s=>[[r3(s.a.f),r3(s.a.v)],[r3(s.b.f),r3(s.b.v)]])},null,1);
+  }
+  function line(a,b,c,d){cx.beginPath();cx.moveTo(a,b);cx.lineTo(c,d);cx.stroke();}
+  function circle(x,y,r,c,fill){cx.beginPath();cx.arc(x,y,r,0,7);if(fill){cx.fillStyle=c;cx.fill();}else{cx.strokeStyle=c;cx.lineWidth=2;cx.stroke();}}
+
+  const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};};
+  const near=(m,t,v,r=9)=>Math.hypot(m.x-X(t),m.y-Y(v))<r;
+  function hit(m){
+    const pi=pts.findIndex(p=>near(m,p.t,p.v));if(pi>=0)return{kind:'pt',i:pi};
+    if(mode==='B')for(let i=0;i<segs.length;i++)for(const w of['a','b']){const a=hAbs(i,segs[i][w]);if(near(m,a.t,a.v))return{kind:'h',i,w};}
+    if(mode==='A'){const t=T(m.x);if(t>=0&&t<=1&&Math.abs(m.y-Y(evalAt(t)))<12){
+      let i=0;while(i<segs.length-1&&t>pts[i+1].t)i++;return{kind:'k',i,y:m.y,k0:segs[i].k};}}
+    return null;
+  }
+  cv.onmousedown=e=>{drag=hit(pos(e));};
+  window.addEventListener('mouseup',()=>drag=null);
+  window.addEventListener('mousemove',e=>{if(!drag)return;const m=pos(e),t=T(m.x),v=clamp(V(m.y),-1,1);
+    if(drag.kind==='pt'){const i=drag.i,p=pts[i];p.v=v;
+      if(i>0&&i<pts.length-1)p.t=clamp(t,pts[i-1].t+0.005,pts[i+1].t-0.005);}
+    else if(drag.kind==='h'){const i=drag.i,s=segs[i],p=pts[i],q=pts[i+1];let f=clamp((t-p.t)/(q.t-p.t),0,1);
+      f=drag.w==='a'?Math.min(f,s.b.f):Math.max(f,s.a.f);s[drag.w]={f,v};}
+    else{const i=drag.i,dir=pts[i+1].v>=pts[i].v?1:-1;segs[i].k=clamp(drag.k0+(m.y-drag.y)/150*dir,-1,1);}
+    draw();});
+  cv.ondblclick=e=>{const m=pos(e),h=hit(m);
+    if(h&&h.kind==='pt'){const i=h.i;if(i==0||i==pts.length-1)return;pts.splice(i,1);segs.splice(i-1,2,newSeg(pts[i-1],pts[i]));}
+    else if(!h||h.kind==='k'){const t=T(m.x);if(t<=0||t>=1)return;let i=0;while(t>pts[i+1].t)i++;
+      if(t-pts[i].t<0.005||pts[i+1].t-t<0.005)return;
+      const np={t,v:clamp(V(m.y),-1,1)};pts.splice(i+1,0,np);segs.splice(i,1,newSeg(pts[i],np),newSeg(np,pts[i+2]));}
+    draw();};
+  document.getElementById('p'+id).onclick=()=>{const t0=performance.now();
+    (function f(now){const t=(now-t0)/1000;if(t>=1){dot=null;draw();return;}dot=t;
+      document.getElementById('s'+id).textContent='value '+evalAt(t).toFixed(3);draw();requestAnimationFrame(f);})(t0);};
+  draw();
+}
+makeEditor('A','A');makeEditor('B','B');
+</script></body></html>

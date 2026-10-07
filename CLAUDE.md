@@ -10,7 +10,8 @@
 
 - Local tracker: `.scratch/midi-pitch-blocks/map.md` (wayfinder map), tickets in `issues/`, research in `research/`. One ticket per session; claim it first.
 - Glossary: `CONTEXT.md`. Challenge new terms against it.
-- Decisions go through `AskUserQuestion`, one at a time, recommended option first.
+- Decisions go through `AskUserQuestion`, recommended option first. Batch independent questions (up to 4 per call); ask sequentially only when one answer changes the next.
+- Any UI-affecting question comes with a clickable prototype (throwaway HTML, variants side by side) built before asking.
 - Caveman (terse prose) + Ponytail (minimal code) modes are the default for this project.
 
 ## Build / validate (from WSL)
