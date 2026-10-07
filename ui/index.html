@@ -15,8 +15,11 @@
   </head>
   <body>
     <h1 id="ver">ShiftKey</h1>
-    <label>Gain <span id="gainVal"></span> dB</label>
-    <input id="gain" type="range" min="0" max="1" step="0.001" />
+    <label>Engine</label>
+    <select id="engine"></select>
+    <label>Pitch <span id="pitchVal"></span> st</label>
+    <input id="pitch" type="range" min="0" max="1" step="0.0001" />
+    <label><input id="formant" type="checkbox" /> Formant preserve</label>
     <div class="row">
       <div class="box">Last note<div class="big" id="note">–</div></div>
       <div class="box">Note-ons<div class="big" id="count">0</div></div>

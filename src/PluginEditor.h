@@ -15,9 +15,13 @@ private:
     ShiftKeyProcessor& processor;
 
     // Relays must be declared before the WebBrowserComponent that uses them.
-    juce::WebSliderRelay gainRelay { "gain" };
+    juce::WebComboBoxRelay engineRelay { "engine" };
+    juce::WebSliderRelay pitchRelay { "pitch" };
+    juce::WebToggleButtonRelay formantRelay { "formant" };
     juce::WebBrowserComponent web;
-    juce::WebSliderParameterAttachment gainAttachment;
+    juce::WebComboBoxParameterAttachment engineAttachment;
+    juce::WebSliderParameterAttachment pitchAttachment;
+    juce::WebToggleButtonParameterAttachment formantAttachment;
 
     int lastReportedCount = -1;
 

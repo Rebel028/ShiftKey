@@ -18,6 +18,8 @@ A working v1 VST3 (+ Standalone with ASIO) that loads in REAPER on Windows, pitc
 
 ## Decisions so far
 
+- [Engine A/B: no winner, keep all three switchable](issues/08-engine-ab-listen.md) — Signalsmith 120 ms, Signalsmith LowLat ~40 ms, Rubber Band LiveShifter ~53 ms behind `PitchShifter`; user heard no clear difference on guitar; default Signalsmith; revisit when Blocks drive pitch (11).
+
 - [Destination = working v1 in REAPER] — not spec-only, not PoC (grilled 2026-10-07).
 - [Polyphonic input first] — mono engine later (fog).
 - [GPLv3 personal/open source] — JUCE free, all engines allowed.
@@ -33,6 +35,7 @@ A working v1 VST3 (+ Standalone with ASIO) that loads in REAPER on Windows, pitc
 - [Custom UI from day one] — JUCE 8 WebView2, HTML/JS.
 - [v1 extras] — MIDI Learn for Bindings, live pitch display.
 - [Plugin name: ShiftKey] — chosen via brand-naming screen (SMILE/SCRATCH, collision search); "Whammy" is a DigiTech trademark, avoided. Codes Llmv/Shky.
+- [Build pipeline: hello-gain VST3 built from WSL, loads in REAPER](issues/07-build-pipeline.md) — `build.bat` + Vite UI, VST3 in LOCALAPPDATA, pluginval 10 passes, verified in REAPER by user. Cross-track MIDI works via host send; document it (ticket 12).
 - [Signalsmith Stretch: fit for real-time guitar pitch shift](issues/01-signalsmith-stretch.md) — MIT, tag 1.4.0, header-only, drop-in API; 120 ms default latency (tunable ~43 ms), no transient preservation, no internal smoothing. Needs CMake ≥ 3.24.
 - [Rubber Band R3: real-time use and MSVC build](issues/02-rubber-band-r3.md) — v4.0.0, GPLv2+, use `RubberBandLiveShifter` (512-frame blocks, ~53 ms @48k), single-file build no deps, we write the CMake target.
 - [JUCE 8 toolchain requirements vs this machine](issues/04-toolchain-requirements.md) — VS2019 OK; need CMake ≥ 3.24 (winget Kitware.CMake); use JUCE 9.0.3 submodule; WebView2 NuGet via PowerShell Install-Package; pluginval 1.0.4; ASIO + VST3 SDKs bundled in JUCE.

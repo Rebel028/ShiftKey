@@ -1,0 +1,26 @@
+# ShiftKey — project rules for Claude Code
+
+## Model split (project requirement)
+
+- The main session (Fable) plans, decides, grills, and reviews.
+- All code work — writing, editing, building, fixing, test runs — is executed by **Opus 5.5 subagents** (`Agent` tool, `model: "opus"`). The main session does not edit source files directly.
+- Subagent prompts must carry the full context they need: ticket path, files to touch, build/validate commands below, and the acceptance check.
+
+## Workflow
+
+- Local tracker: `.scratch/midi-pitch-blocks/map.md` (wayfinder map), tickets in `issues/`, research in `research/`. One ticket per session; claim it first.
+- Glossary: `CONTEXT.md`. Challenge new terms against it.
+- Decisions go through `AskUserQuestion`, one at a time, recommended option first.
+- Caveman (terse prose) + Ponytail (minimal code) modes are the default for this project.
+
+## Build / validate (from WSL)
+
+```
+cmd.exe /c "cd /d D:\repos\llm\vst\ui && npm run build"   # UI bundle first
+cmd.exe /c build.bat [Release|Debug]                       # MSVC via vcvars, Ninja
+D:\SDKs\pluginval\pluginval.exe --strictness-level 10 --skip-gui-tests --validate %LOCALAPPDATA%\Programs\Common\VST3\ShiftKey.vst3
+```
+
+- Debug config loads the editor from `http://localhost:5173` (`npm run dev` in `ui/`).
+- Commit through Windows git with `-F <msgfile>`; WSL git has no identity.
+- `external/JUCE` shows as dirty from line-ending noise; ignore.

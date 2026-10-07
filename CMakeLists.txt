@@ -9,6 +9,17 @@ set(JUCE_WEBVIEW2_PACKAGE_LOCATION "D:/SDKs/WebView2" CACHE PATH "Folder contain
 
 add_subdirectory(external/JUCE)
 
+# Pitch-shift engines (see .scratch/midi-pitch-blocks/research/)
+add_library(signalsmith-stretch INTERFACE)
+target_include_directories(signalsmith-stretch SYSTEM INTERFACE
+    external/signalsmith-stretch/include
+    external/signalsmith-linear/include)
+target_compile_options(signalsmith-stretch INTERFACE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
+
+add_library(rubberband STATIC external/rubberband/single/RubberBandSingle.cpp)
+target_include_directories(rubberband SYSTEM PUBLIC external/rubberband)
+target_compile_definitions(rubberband PRIVATE NOMINMAX _USE_MATH_DEFINES $<$<CONFIG:Release>:NDEBUG>)
+
 juce_add_plugin(ShiftKey
     COMPANY_NAME "llm-vst"
     PLUGIN_MANUFACTURER_CODE Llmv
@@ -43,6 +54,8 @@ target_compile_definitions(ShiftKey PRIVATE
 target_link_libraries(ShiftKey
     PRIVATE
         ShiftKeyAssets
+        signalsmith-stretch
+        rubberband
         juce::juce_audio_utils
         juce::juce_audio_processors
         juce::juce_gui_extra

@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <atomic>
+#include "PitchShifter.h"
 
 class ShiftKeyProcessor final : public juce::AudioProcessor
 {
@@ -9,6 +10,7 @@ public:
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout&) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -34,8 +36,14 @@ public:
     std::atomic<int> noteOnCount { 0 };
 
 private:
-    std::atomic<float>* gainDb = nullptr;
-    juce::SmoothedValue<float> gain;
+    std::atomic<float>* engineParam = nullptr;
+    std::atomic<float>* pitchParam = nullptr;
+    std::atomic<float>* formantParam = nullptr;
+
+    // ponytail: A/B prototype keeps all engines prepared; v1 keeps one.
+    std::unique_ptr<PitchShifter> engines[3];
+    int curEngine = -1;
+    juce::AudioBuffer<float> dry, wet;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ShiftKeyProcessor)
 };

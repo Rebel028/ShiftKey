@@ -3,7 +3,9 @@
 
 static const char* const devServerUrl = "http://localhost:5173";
 
-static juce::WebBrowserComponent::Options makeOptions (juce::WebSliderRelay& gainRelay,
+static juce::WebBrowserComponent::Options makeOptions (juce::WebComboBoxRelay& engineRelay,
+                                                       juce::WebSliderRelay& pitchRelay,
+                                                       juce::WebToggleButtonRelay& formantRelay,
                                                        juce::WebBrowserComponent::ResourceProvider provider)
 {
     return juce::WebBrowserComponent::Options {}
@@ -13,7 +15,9 @@ static juce::WebBrowserComponent::Options makeOptions (juce::WebSliderRelay& gai
                                      .getChildFile ("ShiftKey-webview2"))
             .withBackgroundColour (juce::Colours::black))
         .withNativeIntegrationEnabled()
-        .withOptionsFrom (gainRelay)
+        .withOptionsFrom (engineRelay)
+        .withOptionsFrom (pitchRelay)
+        .withOptionsFrom (formantRelay)
         .withNativeFunction ("getVersion",
             [] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion complete)
             {
@@ -25,8 +29,10 @@ static juce::WebBrowserComponent::Options makeOptions (juce::WebSliderRelay& gai
 ShiftKeyEditor::ShiftKeyEditor (ShiftKeyProcessor& p)
     : AudioProcessorEditor (p),
       processor (p),
-      web (makeOptions (gainRelay, getResource)),
-      gainAttachment (*p.apvts.getParameter ("gain"), gainRelay, p.apvts.undoManager)
+      web (makeOptions (engineRelay, pitchRelay, formantRelay, getResource)),
+      engineAttachment (*p.apvts.getParameter ("engine"), engineRelay, p.apvts.undoManager),
+      pitchAttachment (*p.apvts.getParameter ("pitch"), pitchRelay, p.apvts.undoManager),
+      formantAttachment (*p.apvts.getParameter ("formant"), formantRelay, p.apvts.undoManager)
 {
     addAndMakeVisible (web);
    #if SK_DEV_SERVER

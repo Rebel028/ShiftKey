@@ -1,7 +1,7 @@
 # Build pipeline: hello-gain VST3 built from WSL, loads in REAPER
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 04
 
 ## Question
@@ -18,3 +18,7 @@ AFK task. Create build.bat that calls vcvars64.bat then cmake -G Ninja + ninja, 
 - Pitfall: `JUCE_DISPLAY_SPLASH_SCREEN` is ignored in JUCE 9 (removed from CMake). pluginval needs `--validate <path>`; `--output-dir` alone writes nothing.
 
 Pending HITL: REAPER loads it, WebView editor renders, MIDI note-ons show in the editor.
+
+## Answer
+
+Pipeline works end to end. User confirmed in REAPER (2026-10-07): ShiftKey loads, WebView editor renders, MIDI note-ons from a MIDI item show in the editor. Build recipe in "Progress" above. Cross-track MIDI (send with MIDI enabled, audio None) needs no plugin change; the user wants it documented as the primary workflow, since MIDI and audio usually live on separate tracks.
