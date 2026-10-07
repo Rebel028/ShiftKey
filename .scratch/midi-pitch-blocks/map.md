@@ -20,10 +20,11 @@ A working v1 VST3 (+ Standalone with ASIO) that loads in REAPER on Windows, pitc
 
 1. ~~09~~ done.
 2. ~~12~~ done.
-3. Then 13: UI mock variants. **UI is not designed yet** — the current editor (engine select, pitch slider, formant checkbox) is only the engine A/B stub, not a design. Requirements and look are decided in 13.
+3. ~~13~~ done. Remaining frontier: 10 (Musical Duration), 11 (pitch control signal).
 
 ## Decisions so far
 
+- [UI mock: editor layout + bridge](issues/13-ui-mock.md) — Keyboard-first: knob top bar, piano strip with Shape thumbnails, Block editor below, pitch meter right; new Block = instant; editor Y axis Semitones default (Normalized toggle), model unchanged; bridge names Blocks by note, sends whole Layout per edit, native owns undo.
 - [MIDI input rules and MIDI Learn UX](issues/12-midi-input-rules.md) — Omni + non-automatable channel param; unbound notes, CC64 ignored; no MIDI thru; Learn arms a Block, next note rebinds (consumed, replaces existing) backed by Layout undo/redo; README recipes REAPER verified, others untested.
 - [Data model + state](issues/09-data-model-and-state.md) — Layout JSON (`version` root, Layout-local Shapes referenced by id, Bindings note→Block); Breakpoint Curve value -1..1, free start, 2..64 points, vertical steps, scalar tension u^(2^(3k)); Amount ±24 float (UI whole st); Duration `{ms}` or `{num,den}` whole-note fraction; one-shot Chromatic generator; presets = Layout only, `%APPDATA%\ShiftKey\{Layouts,Shapes}` + import/export; newer files load best-effort. Base Pitch split: whole-st knob + fine detune.
 - [Engine A/B: no winner, keep all three switchable](issues/08-engine-ab-listen.md) — Signalsmith 120 ms, Signalsmith LowLat ~40 ms, Rubber Band LiveShifter ~53 ms behind `PitchShifter`; user heard no clear difference on guitar; default Signalsmith; revisit when Blocks drive pitch (11).
