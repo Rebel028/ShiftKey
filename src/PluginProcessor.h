@@ -41,7 +41,7 @@ private:
     std::atomic<float>* formantParam = nullptr;
 
     // ponytail: A/B prototype keeps all engines prepared; v1 keeps one.
-    std::unique_ptr<PitchShifter> engines[3];
+    std::unique_ptr<PitchShifter> engines[6];
     int curEngine = -1;
     juce::AudioBuffer<float> dry, wet;
 

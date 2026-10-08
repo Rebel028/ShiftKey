@@ -6,7 +6,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "engine", 1 }, "Engine",
-        juce::StringArray { "Signalsmith", "Signalsmith LowLat", "Rubber Band" }, 0));
+        juce::StringArray { "Signalsmith", "Signalsmith LowLat", "Rubber Band",
+                            "Mono fat1", "Mono fat1 Fast", "Mono PSOLA" }, 0));
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "pitch", 1 }, "Pitch",
         juce::NormalisableRange<float> (-24.0f, 24.0f, 0.01f), 0.0f,
@@ -27,6 +28,9 @@ ShiftKeyProcessor::ShiftKeyProcessor()
     engines[0] = std::make_unique<StretchShifter> (false);
     engines[1] = std::make_unique<StretchShifter> (true);
     engines[2] = std::make_unique<RubberBandShifter>();
+    engines[3] = std::make_unique<Fat1Shifter> (false);
+    engines[4] = std::make_unique<Fat1Shifter> (true);
+    engines[5] = std::make_unique<PsolaShifter>();
 }
 
 bool ShiftKeyProcessor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -65,7 +69,7 @@ void ShiftKeyProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     if (nch == 0 || n == 0)
         return;
 
-    const int idx = juce::jlimit (0, 2, (int) engineParam->load());
+    const int idx = juce::jlimit (0, (int) std::size (engines) - 1, (int) engineParam->load());
     if (idx != curEngine)
     {
         curEngine = idx;

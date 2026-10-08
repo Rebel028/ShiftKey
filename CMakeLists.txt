@@ -20,6 +20,16 @@ add_library(rubberband STATIC external/rubberband/single/RubberBandSingle.cpp)
 target_include_directories(rubberband SYSTEM PUBLIC external/rubberband)
 target_compile_definitions(rubberband PRIVATE NOMINMAX _USE_MATH_DEFINES $<$<CONFIG:Release>:NDEBUG>)
 
+# Mono engines (ticket 18): fat1 Retuner (GPL-2.0+/3.0+), Helmholtz SNAC tracker (BSD-3); see external/*/README.md
+add_library(mono-engines STATIC
+    external/fat1/retuner.cc
+    external/fat1/resampler.cc
+    external/fat1/resampler-table.cc
+    external/helmholtz/Helmholtz_dsp.cpp)
+target_include_directories(mono-engines SYSTEM PUBLIC external)
+target_compile_definitions(mono-engines PRIVATE NOMINMAX _USE_MATH_DEFINES)
+target_link_libraries(mono-engines PUBLIC signalsmith-stretch)
+
 juce_add_plugin(ShiftKey
     COMPANY_NAME "llm-vst"
     PLUGIN_MANUFACTURER_CODE Llmv
@@ -56,6 +66,7 @@ target_link_libraries(ShiftKey
         ShiftKeyAssets
         signalsmith-stretch
         rubberband
+        mono-engines
         juce::juce_audio_utils
         juce::juce_audio_processors
         juce::juce_gui_extra
@@ -66,4 +77,4 @@ target_link_libraries(ShiftKey
 
 # Offline engine step-response harness (ticket 15)
 add_executable(pitch_offset tools/pitch_offset.cpp)
-target_link_libraries(pitch_offset PRIVATE signalsmith-stretch rubberband)
+target_link_libraries(pitch_offset PRIVATE signalsmith-stretch rubberband mono-engines)

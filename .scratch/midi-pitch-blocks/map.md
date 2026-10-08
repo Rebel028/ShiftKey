@@ -18,11 +18,12 @@ A working v1 VST3 (no Standalone, decided 2026-10-08) that loads in REAPER on Wi
 
 ## Next session (updated 2026-10-08)
 
-Done: 09–15. Done 17. Running: 16 (mono engine research, 2nd pass — user rejected fat1-as-is, wants broader search; range handling decided after listen prototype). Then grill mono/poly UX, then slice implementation.
+Done: 09–15. Done 16, 17. Next: 18 mono engine listen prototype (HITL), then slice implementation.
 UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
 
+- [Mono pitch-tracking engine: candidates](issues/16-mono-engine-research.md) — no drop-in lib; prototype fat1 Retuner (patched for range) + Lent PSOLA w/ Helmholtz tracker; mono engines go in the same `engine` dropdown, no mono/poly switch.
 - [WebView keyboard focus](issues/17-webview-keyboard-focus.md) — after each click/change JS calls native `releaseFocus` → peer `grabFocus()`, keys reach REAPER; skips text fields/open selects; ~12 lines.
 - [v1 scope triage (2026-10-08)] — v1 adds mono engine + mono/poly switch and manual Normal/High Quality (High halves Signalsmith interval, both SS modes, RB ignores, project state, prepareToPlay only); no Standalone; tests = pluginval 10 + one offline console check (Block curve eval, Note Stack, Duration→samples); velocity/current-pitch start/release ramp/CC-bend/lookahead/per-Block Mix moved out of scope.
 - [Measure engine pitch-change offset](issues/15-measure-pitch-offset.md) — Block clock delay: SS Default 2880, SS LowLat 960 samples (= inputLatency); RB 0 (below-0 st changes ~49 ms early, accepted); harness `tools/pitch_offset.cpp`.
@@ -58,7 +59,6 @@ UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Not yet specified
 
-- Mono/poly switch UX and mono engine integration (after mono engine research).
 - Implementation slicing: v1 build tickets (Block clock + Note Stack, Layout state, bridge/UI, Mix/Quality, mono engine).
 - Mix settings toggles visual design/placement (user: "should look cool").
 
