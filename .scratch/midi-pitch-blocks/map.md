@@ -2,7 +2,7 @@
 
 ## Destination
 
-A working v1 VST3 (+ Standalone with ASIO) that loads in REAPER on Windows, pitch-shifts polyphonic guitar, and lets MIDI notes trigger Blocks (Breakpoint-Curve pitch moves with fixed Durations) instead of drawing automation. Custom WebView UI from day one.
+A working v1 VST3 (no Standalone, decided 2026-10-08) that loads in REAPER on Windows, pitch-shifts polyphonic guitar, and lets MIDI notes trigger Blocks (Breakpoint-Curve pitch moves with fixed Durations) instead of drawing automation. Custom WebView UI from day one.
 
 ## Notes
 
@@ -18,11 +18,13 @@ A working v1 VST3 (+ Standalone with ASIO) that loads in REAPER on Windows, pitc
 
 ## Next session (updated 2026-10-08)
 
-Done: 09–15. Frontier empty; next: graduate remaining v1 fog (test strategy, WebView keyboard focus, Standalone details) and slice implementation.
+Done: 09–15. Done 17. Running: 16 (mono engine research, 2nd pass — user rejected fat1-as-is, wants broader search; range handling decided after listen prototype). Then grill mono/poly UX, then slice implementation.
 UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
 
+- [WebView keyboard focus](issues/17-webview-keyboard-focus.md) — after each click/change JS calls native `releaseFocus` → peer `grabFocus()`, keys reach REAPER; skips text fields/open selects; ~12 lines.
+- [v1 scope triage (2026-10-08)] — v1 adds mono engine + mono/poly switch and manual Normal/High Quality (High halves Signalsmith interval, both SS modes, RB ignores, project state, prepareToPlay only); no Standalone; tests = pluginval 10 + one offline console check (Block curve eval, Note Stack, Duration→samples); velocity/current-pitch start/release ramp/CC-bend/lookahead/per-Block Mix moved out of scope.
 - [Measure engine pitch-change offset](issues/15-measure-pitch-offset.md) — Block clock delay: SS Default 2880, SS LowLat 960 samples (= inputLatency); RB 0 (below-0 st changes ~49 ms early, accepted); harness `tools/pitch_offset.cpp`.
 - [Pitch control signal](issues/11-pitch-control-signal.md) — MIDI-split + 32-sample sub-chunks; Block clock delayed per engine by measured offset; no smoothing, no clamp (±48); Mix dry latency-aligned, settings: linear/equal-power + alignment on/off; no quality toggle v1.
 - [Control rate and render-quality toggle](issues/14-control-rate-research.md) — engines step per 10–30 ms / 11 ms; pitch lands early by engine input latency; render toggle not worth it.
@@ -56,17 +58,8 @@ UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Not yet specified
 
-- Lookahead mode ("stretch Shape to actual note length" via reported latency). Revisit after v1 feels right.
-- Monophonic engine (pitch-tracking PSOLA class) and a mono/poly switch.
-- Velocity scales Amount (per-Block toggle).
-- Block option: start new curve from current pitch instead of Base Pitch.
-- Release ramp instead of snap on note-off.
-- Per-Block Mix / harmonizer voices (dry + shifted stacked).
-- MIDI CC / pitch-bend passthrough or modulation of Amount.
-- Test strategy: pluginval, offline render regression of a MIDI+guitar fixture.
-- WebView keyboard focus: how the editor hands DAW shortcuts (space, etc.) back to the host; no JUCE fix on Windows, needs UI-side mitigation.
-- Standalone app details beyond "ASIO works" (device selection UI, MIDI input device).
-- Normal/High quality setting (simplest form: halve Signalsmith interval, same latency, ~2x CPU, prepareToPlay only).
+- Mono/poly switch UX and mono engine integration (after mono engine research).
+- Implementation slicing: v1 build tickets (Block clock + Note Stack, Layout state, bridge/UI, Mix/Quality, mono engine).
 - Mix settings toggles visual design/placement (user: "should look cool").
 
 ## Out of scope
@@ -76,4 +69,6 @@ UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 - Commercial distribution, installer, code signing, licensing.
 - macOS / Linux builds, AU / AAX / CLAP exports.
 - Native JUCE Component UI (WebView chosen).
+- After v1: velocity→Amount, start from current pitch, release ramp, CC/pitch-bend modulation, lookahead stretch-to-note, per-Block Mix/harmonizer voices.
+- Standalone app (dropped from v1 2026-10-08).
 - Writing our own pitch-shift algorithm (user wants one later — separate effort after v1).

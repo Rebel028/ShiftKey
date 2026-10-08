@@ -16,3 +16,4 @@ Grill: note-value list (1/64..4 bars, dotted, triplet), tempo source (host playh
 - **Tempo source:** host BPM whenever reported, playing or stopped. Host gives none (Standalone, odd hosts) → **Fallback BPM** (default 120) and **Fallback meter** (default 4/4). Both saved with project host state, not automatable, not part of Layout. Standalone shows them as its tempo / meter fields.
 - **Tempo or meter change mid-Block:** follow live. Block progress advances per sample by current quarters-per-second ÷ current Duration-in-quarters; changes reshape the remainder.
 - **ms Durations:** 1..10000 ms, 1 ms UI step; loader clamps.
+- *Superseded 2026-10-08:* no Standalone in v1; Fallback BPM/meter remain hidden project state (no UI) for hosts without tempo info.
