@@ -24,6 +24,7 @@ UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
 
+- [Piano key click plays the note](issues/25-ui-key-audition.md) — built: `MidiKeyboardState` merged into processBlock, bypasses channel filter, same path as host MIDI (Learn, Note Stack, delay); one note at a time.
 - [REAPER pass fixes](issues/24-reaper-pass-fixes.md) — MIDI fine (user's source track muted → sends muted); text inputs keep focus, export renames Layout/Shape to chosen file name; added `midi_check` + `tools/reaper_e2e.py` CLI render test.
 - [UI part 2: Block editor, Shape picker, Layout menu](issues/23-ui-block-editor.md) — built: `ui/src/blockEditor.js`, curve editing + tension, Shape dedupe/cleanup, Chromatic generator; unbound key shows explicit "+ New Block" button.
 - [UI part 1: top bar, piano strip, pitch meter](issues/22-ui-shell.md) — built: themes hardware/flat/neon via body class, settings.json `{theme}`, 900×560 resizable, Global Duration popover, Layout menu (Chromatic stub), temporary Add Block button; overrun + stale-feed fixes.

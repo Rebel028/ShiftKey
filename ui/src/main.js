@@ -142,6 +142,18 @@ function renderPiano() {
   }
   el.innerHTML = o;
 }
+// Ticket 25: pressing a key plays it (native merges into the MIDI path); release / leaving the key / blur = off. Click still selects.
+let audition = null;
+const auditionOff = () => audition !== null && (send("note", { note: audition, on: false }), (audition = null));
+document.addEventListener("pointerdown", (e) => {
+  const k = e.button === 0 && e.target.closest(".key");
+  if (!k) return;
+  auditionOff();
+  send("note", { note: (audition = +k.dataset.n), on: true });
+  k.addEventListener("pointerleave", auditionOff, { once: true });
+});
+for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, auditionOff);
+window.addEventListener("blur", auditionOff);
 const lightKey = (n) => document.querySelector(`.key[data-n="${n}"]`)?.classList.toggle("held", S.held.has(n));
 
 function renderEd() {

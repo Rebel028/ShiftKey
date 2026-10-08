@@ -116,7 +116,11 @@ ShiftKeyEditor::ShiftKeyEditor (ShiftKeyProcessor& p)
     startTimerHz (15);
 }
 
-ShiftKeyEditor::~ShiftKeyEditor() { processor.onLayoutChanged = nullptr; }
+ShiftKeyEditor::~ShiftKeyEditor()
+{
+    processor.onLayoutChanged = nullptr;
+    processor.uiKeys.allNotesOff (0);   // release any piano key still held by the page
+}
 
 void ShiftKeyEditor::resized()
 {
@@ -259,6 +263,12 @@ void ShiftKeyEditor::handle (const juce::var& m)
                     f.withFileExtension ("json").replaceWithText (juce::JSON::toString (s));
                     send ("library", library());
                 });
+    }
+    else if (type == "note")
+    {
+        const int note = juce::jlimit (0, 127, (int) m["note"]);
+        if ((bool) m["on"]) processor.uiKeys.noteOn (1, note, 1.0f);
+        else processor.uiKeys.noteOff (1, note, 0.0f);
     }
     else if (type == "learn.arm" || type == "learn.cancel")
     {

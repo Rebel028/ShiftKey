@@ -95,6 +95,16 @@ int main()
         ShiftKeyProcessor q;
         q.setStateInformation (state.getData(), (int) state.getSize());
         scenario (q, true, 1);
+
+        // Piano strip click (ticket 25): uiKeys note bypasses the channel filter and shifts like a played note.
+        q.apvts.getParameter ("midiChannel")->setValueNotifyingHost (q.apvts.getParameter ("midiChannel")->convertTo0to1 (2));
+        Run r { q };
+        q.uiKeys.noteOn (1, 60, 1.0f);
+        r.go (2880 + 2000);
+        CHECK (q.uiSemis.load() == 7.0f && q.uiBlock.load() == 60);
+        q.uiKeys.allNotesOff (0);   // editor close
+        r.go (2880 + 2000);
+        CHECK (q.uiSemis.load() == 0.0f && q.uiBlock.load() == -1);
     }
     std::printf (failures ? "midi_check: %d FAILED\n" : "midi_check: all passed\n", failures);
     return failures ? 1 : 0;

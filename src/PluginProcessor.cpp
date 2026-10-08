@@ -80,6 +80,7 @@ void ShiftKeyProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     }
     dry.setSize (2, samplesPerBlock);
     wet.setSize (2, samplesPerBlock);
+    uiMidi.ensureSize (2048);
     dryDelay.setSize (2, maxLatency + 1);   // fits every engine, so an engine switch only moves the read tap
     dryDelay.clear();
     delayPos = 0;
@@ -137,10 +138,13 @@ void ShiftKeyProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     const int channel = (int) midiChannelParam->load();   // 0 = Omni
     const auto feed = [this] (int v) { if (const auto w = midiFifo.write (1); w.blockSize1 > 0) midiEvents[w.startIndex1] = v; };
     const auto push = [this] (Event ev) { if (qSize < (int) std::size (queue)) queue[(qHead + qSize++) % std::size (queue)] = ev; };   // ponytail: full queue drops
-    for (const auto meta : midi)
+    uiMidi.clear();
+    uiKeys.processNextMidiBuffer (uiMidi, 0, buffer.getNumSamples(), true);
+    for (auto* src : { &midi, &uiMidi })
+    for (const auto meta : *src)
     {
         const auto m = meta.getMessage();
-        if (channel > 0 && m.getChannel() != channel) continue;
+        if (channel > 0 && m.getChannel() != channel && src == &midi) continue;   // UI notes always accepted
         const auto t = now + meta.samplePosition + delay;
         const int note = m.getNoteNumber();
         if (m.isNoteOn())

@@ -47,6 +47,9 @@ public:
 
     // MIDI Learn: note of the armed Block, -1 = none. processBlock consumes the next note-on (after the channel filter).
     std::atomic<int> learnBlock { -1 };
+
+    // Piano strip clicks (ticket 25): editor calls noteOn/noteOff; merged into processBlock's MIDI, channel filter bypassed.
+    juce::MidiKeyboardState uiKeys;
     struct { int from = -1, to = -1; bool replaced = false; } lastLearn;   // message thread; read on onLayoutChanged ("learn")
 
     // Layout + its undo history. Message thread only.
@@ -98,6 +101,7 @@ private:
     std::unique_ptr<PitchShifter> engines[6];
     int curEngine = -1;
     juce::AudioBuffer<float> dry, wet;
+    juce::MidiBuffer uiMidi;   // uiKeys events for this block (preallocated at prepare)
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ShiftKeyProcessor)
 };
