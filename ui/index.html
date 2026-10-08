@@ -3,27 +3,45 @@
   <head>
     <meta charset="utf-8" />
     <title>ShiftKey</title>
-    <style>
-      body { margin: 0; padding: 24px; background: #111; color: #eee; font: 14px system-ui, sans-serif; user-select: none; }
-      h1 { font-size: 18px; margin: 0 0 16px; }
-      label { display: block; margin: 12px 0 4px; }
-      input[type=range] { width: 100%; }
-      .row { display: flex; gap: 24px; margin-top: 16px; }
-      .box { flex: 1; padding: 12px; background: #222; border-radius: 6px; }
-      .big { font-size: 28px; }
-    </style>
   </head>
-  <body>
-    <h1 id="ver">ShiftKey</h1>
-    <label>Engine</label>
-    <select id="engine"></select>
-    <label>Base Pitch <span id="pitchVal"></span> st</label>
-    <input id="pitch" type="range" min="-24" max="24" step="1" />
-    <label><input id="formant" type="checkbox" /> Formant preserve</label>
-    <div class="row">
-      <div class="box">Last note<div class="big" id="note">–</div></div>
-      <div class="box">Pitch (st)<div class="big" id="semis">0.00</div></div>
+  <body class="theme-hardware">
+    <div class="main">
+      <div class="top">
+        <div class="brand"><b>SHIFT<span>KEY</span></b><small id="ver">MIDI PITCH BLOCKS</small></div>
+        <div class="knobs" id="knobs"></div>
+        <div class="tgs" id="tgs"></div>
+      </div>
+      <div class="bar2">
+        <div class="fld"><label>Engine</label><select id="engine"></select></div>
+        <div class="fld"><label>MIDI</label><select id="midiChannel"></select></div>
+        <div class="fld"><label>Duration</label><button class="btn" id="gdur" data-act="dur"></button></div>
+        <span class="sp"></span>
+        <span class="lname" id="lname"></span>
+        <button class="btn" id="undo" data-act="undo" title="Undo">↶</button>
+        <button class="btn" id="redo" data-act="redo" title="Redo">↷</button>
+        <button class="btn" data-act="menu">Layout ▾</button>
+        <button class="btn" data-act="gear" title="Settings">⚙</button>
+      </div>
+      <div class="piano-wrap"><div class="piano" id="piano"></div></div>
+      <div class="status"><span id="hint"></span><span class="sp"></span><span id="held"></span></div>
+      <div class="ed" id="ed"></div>
     </div>
+    <div class="meter">
+      <div class="m-lbl">PITCH</div>
+      <div class="m-val" id="mval"></div>
+      <div class="m-track" id="mtrack"><div class="m-bg"></div><div class="m-fill" id="mfill"></div><div class="m-zero"></div></div>
+      <div class="m-lbl">ST</div>
+    </div>
+    <div id="pop"></div>
+    <div class="toast" id="toast" hidden></div>
+    <svg width="0" height="0" style="position: absolute">
+      <defs>
+        <radialGradient id="gCapA" cx=".4" cy=".32" r=".8"><stop offset="0" stop-color="#55575c" /><stop offset=".55" stop-color="#1e1f22" /><stop offset="1" stop-color="#0a0a0b" /></radialGradient>
+        <radialGradient id="gSkirtA" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#2e2f33" /><stop offset="1" stop-color="#0e0e10" /></radialGradient>
+        <radialGradient id="gCapC" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#3a2470" /><stop offset="1" stop-color="#0d0720" /></radialGradient>
+        <linearGradient id="gNeon" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22f0ff" /><stop offset="1" stop-color="#ff2bd6" /></linearGradient>
+      </defs>
+    </svg>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -15,6 +15,41 @@ static auto params (ShiftKeyProcessor& p)
 
 static float valueOf (const juce::RangedAudioParameter& p) { return p.convertFrom0to1 (p.getValue()); }
 
+// Per-user UI settings (theme, ...): %APPDATA%\ShiftKey\settings.json, owned by the page as one JSON object.
+static juce::File settingsFile()
+{
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("ShiftKey").getChildFile ("settings.json");
+}
+
+// Deep equality, numbers compared as doubles (int 2 == double 2.0). Detects a Layout clamped by sanitise().
+static bool same (const juce::var& a, const juce::var& b)
+{
+    if (auto *x = a.getDynamicObject(), *y = b.getDynamicObject(); x != nullptr && y != nullptr)
+    {
+        if (x->getProperties().size() != y->getProperties().size()) return false;
+        for (auto& p : x->getProperties())
+            if (! y->hasProperty (p.name) || ! same (p.value, y->getProperty (p.name))) return false;
+        return true;
+    }
+    if (auto *x = a.getArray(), *y = b.getArray(); x != nullptr && y != nullptr)
+    {
+        if (x->size() != y->size()) return false;
+        for (int i = 0; i < x->size(); ++i)
+            if (! same (x->getReference (i), y->getReference (i))) return false;
+        return true;
+    }
+    double u, v;
+    if (layout::num (a, u) && layout::num (b, v)) return u == v;
+    return a.isString() && b.isString() && a.toString() == b.toString();
+}
+
+static bool isBound (const juce::var& l, int note)
+{
+    for (auto& b : *l["bindings"].getArray())
+        if ((int) b["note"] == note) return true;
+    return false;
+}
+
 ShiftKeyEditor::ShiftKeyEditor (ShiftKeyProcessor& p)
     : AudioProcessorEditor (p),
       processor (p),
@@ -37,6 +72,19 @@ ShiftKeyEditor::ShiftKeyEditor (ShiftKeyProcessor& p)
               {
                   if (auto* peer = getPeer()) peer->grabFocus();
                   complete ({});
+              })
+          .withNativeFunction ("getSettings",
+              [] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion complete)
+              {
+                  const auto v = juce::JSON::parse (settingsFile());
+                  complete (v.isObject() ? v : juce::var (new juce::DynamicObject()));
+              })
+          .withNativeFunction ("setSettings",
+              [] (const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion complete)
+              {
+                  const bool ok = args.size() == 1 && args[0].isObject() && settingsFile().getParentDirectory().createDirectory()
+                               && settingsFile().replaceWithText (juce::JSON::toString (args[0]));
+                  complete (ok);
               })
           .withResourceProvider (getResource, juce::String (devServerUrl)))
 {
@@ -62,7 +110,9 @@ ShiftKeyEditor::ShiftKeyEditor (ShiftKeyProcessor& p)
    #else
     web.goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
    #endif
-    setSize (480, 320);
+    setResizable (true, true);
+    setResizeLimits (760, 500, 1800, 1100);
+    setSize (900, 560);
     startTimerHz (15);
 }
 
@@ -143,13 +193,23 @@ void ShiftKeyEditor::handle (const juce::var& m)
     };
 
     if (type == "ui.ready")
+    {
+        // Drop the MIDI feed that piled up while the editor was closed; resend pitch after the full state.
+        { const auto drop = processor.midiFifo.read (processor.midiFifo.getNumReady()); }
+        sentBlock = -2;
         send ("state.full", stateFull());
+    }
     else if (type == "param.set" && p != nullptr)
         p->setValueNotifyingHost (p->convertTo0to1 ((float) (double) m["value"]));
     else if (type == "param.gesture" && p != nullptr)
         (bool) m["begin"] ? p->beginChangeGesture() : p->endChangeGesture();
     else if (type == "layout.update")
+    {
         processor.setLayout (m["layout"], "update");
+        if (! same (m["layout"], processor.getLayout()))   // clamped: echo the sanitised Layout
+            send ("layout.changed", obj ({ { "reason", "sanitise" }, { "layout", processor.getLayout() },
+                                           { "canUndo", processor.canUndo() }, { "canRedo", processor.canRedo() } }));
+    }
     else if (type == "layout.undo")
         processor.undoLayout();
     else if (type == "layout.redo")
@@ -193,7 +253,8 @@ void ShiftKeyEditor::handle (const juce::var& m)
     }
     else if (type == "learn.arm" || type == "learn.cancel")
     {
-        processor.learnBlock = type == "learn.arm" ? juce::jlimit (-1, 127, (int) m["block"]) : -1;
+        const int block = type == "learn.arm" ? juce::jlimit (-1, 127, (int) m["block"]) : -1;
+        processor.learnBlock = isBound (processor.getLayout(), block) ? block : -1;   // only bound Blocks can learn
         send ("learn.state", obj ({ { "block", processor.learnBlock.load() } }));
     }
 }

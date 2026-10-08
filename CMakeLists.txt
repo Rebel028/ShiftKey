@@ -47,7 +47,8 @@ juce_add_plugin(ShiftKey
 # UI bundle produced by `npm run build` in ui/ (see build.bat)
 juce_add_binary_data(ShiftKeyAssets SOURCES
     ui/dist/index.html
-    ui/dist/index.js)
+    ui/dist/index.js
+    ui/dist/index.css)
 
 target_sources(ShiftKey PRIVATE
     src/PluginProcessor.cpp

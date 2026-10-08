@@ -1,8 +1,8 @@
 # UI part 2: Block editor, Shape picker, Layout menu
 
 Type: task (build, HITL check)
-Status: open
-Blocked by: 22
+Status: claimed (session 2026-10-08)
+Blocked by: 
 
 ## Question
 

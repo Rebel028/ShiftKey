@@ -173,53 +173,61 @@ void ShiftKeyProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 
     auto& e = *engines[curEngine];
     e.setFormant (formantParam->load() > 0.5f);
-    dry.copyFrom (0, 0, buffer, 0, 0, n);
-    dry.copyFrom (1, 0, buffer, nch > 1 ? 1 : 0, 0, n);
-
-    // Split at (delayed) MIDI events, then 32-sample sub-chunks; shift set before each chunk.
     const float base = basePitchParam->load() + fineParam->load() * 0.01f;
-    float semis = base;
-    for (int i = 0; i < n;)
-    {
-        for (; qSize > 0 && queue[qHead].t <= now + i; qHead = (qHead + 1) % (int) std::size (queue), --qSize)
-        {
-            const auto& ev = queue[qHead];
-            if (ev.type == 1)      player.noteOn (snap, ev.note);
-            else if (ev.type == 0) player.noteOff (ev.note);
-            else                   player.clear();
-        }
-        int len = juce::jmin (32, n - i);
-        if (qSize > 0) len = (int) juce::jmin ((juce::int64) len, queue[qHead].t - (now + i));
-        semis = base + player.value (snap);   // no clamp (ticket 11)
-        e.setShiftSemitones (semis);
-        const float* in[2] = { dry.getReadPointer (0, i), dry.getReadPointer (1, i) };
-        float* out[2] = { wet.getWritePointer (0, i), wet.getWritePointer (1, i) };
-        e.process (in, out, len);
-        player.advance (snap, len, sr, bpm, qpb);
-        i += len;
-    }
-    now += n;
-
-    // Mix: dry delayed by reported latency (alignment on) or raw (off); linear or equal-power law.
     const float mix = mixParam->load();
     const bool equalPower = mixLawParam->load() > 0.5f;
     const float gw = equalPower ? std::sin (mix * juce::MathConstants<float>::halfPi) : mix;
     const float gd = equalPower ? std::cos (mix * juce::MathConstants<float>::halfPi) : 1.0f - mix;
     const int size = dryDelay.getNumSamples();
     const int lat = dryAlignParam->load() > 0.5f ? juce::jmin (getLatencySamples(), size - 1) : 0;
-    for (int c = 0; c < 2; ++c)
+    float semis = base;
+
+    // Host blocks larger than prepared: process in prepared-size slices (dry/wet are sized at prepare, no reallocation).
+    const int slice = dry.getNumSamples();
+    if (slice == 0) return;   // not prepared
+    for (int off = 0; off < n; off += slice)
     {
-        auto* d = dryDelay.getWritePointer (c);
-        const auto* x = dry.getReadPointer (c);
-        const auto* w = wet.getReadPointer (c);
-        auto* o = c < nch ? buffer.getWritePointer (c) : nullptr;
-        for (int i = 0, p = delayPos; i < n; ++i, p = p + 1 == size ? 0 : p + 1)
+        const int sn = juce::jmin (slice, n - off);
+        dry.copyFrom (0, 0, buffer, 0, off, sn);
+        dry.copyFrom (1, 0, buffer, nch > 1 ? 1 : 0, off, sn);
+
+        // Split at (delayed) MIDI events, then 32-sample sub-chunks; shift set before each chunk.
+        for (int i = 0; i < sn;)
         {
-            d[p] = x[i];
-            if (o != nullptr) o[i] = gd * d[p >= lat ? p - lat : p - lat + size] + gw * w[i];
+            for (; qSize > 0 && queue[qHead].t <= now + i; qHead = (qHead + 1) % (int) std::size (queue), --qSize)
+            {
+                const auto& ev = queue[qHead];
+                if (ev.type == 1)      player.noteOn (snap, ev.note);
+                else if (ev.type == 0) player.noteOff (ev.note);
+                else                   player.clear();
+            }
+            int len = juce::jmin (32, sn - i);
+            if (qSize > 0) len = (int) juce::jmin ((juce::int64) len, queue[qHead].t - (now + i));
+            semis = base + player.value (snap);   // no clamp (ticket 11)
+            e.setShiftSemitones (semis);
+            const float* in[2] = { dry.getReadPointer (0, i), dry.getReadPointer (1, i) };
+            float* out[2] = { wet.getWritePointer (0, i), wet.getWritePointer (1, i) };
+            e.process (in, out, len);
+            player.advance (snap, len, sr, bpm, qpb);
+            i += len;
         }
+        now += sn;
+
+        // Mix: dry delayed by reported latency (alignment on) or raw (off); linear or equal-power law.
+        for (int c = 0; c < 2; ++c)
+        {
+            auto* d = dryDelay.getWritePointer (c);
+            const auto* x = dry.getReadPointer (c);
+            const auto* w = wet.getReadPointer (c);
+            auto* o = c < nch ? buffer.getWritePointer (c, off) : nullptr;
+            for (int i = 0, p = delayPos; i < sn; ++i, p = p + 1 == size ? 0 : p + 1)
+            {
+                d[p] = x[i];
+                if (o != nullptr) o[i] = gd * d[p >= lat ? p - lat : p - lat + size] + gw * w[i];
+            }
+        }
+        delayPos = (delayPos + sn) % size;
     }
-    delayPos = (delayPos + n) % size;
 
     const auto* a = player.active();
     uiSemis = semis;
