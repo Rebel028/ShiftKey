@@ -1,0 +1,563 @@
+<!doctype html>
+<!-- PROTOTYPE (ticket 19) — throwaway. Variant-A (Keyboard-first) editor in 3 skins: ?skin=a|b|c, switcher bar, or keys 1/2/3.
+     Fake state only, no bridge. Open directly in a browser. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShiftKey Visual Style</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;1,800&family=Share+Tech+Mono&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Audiowide&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ================= layout (skin-agnostic) ================= */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#0b0b0c;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:64px 16px 24px}
+.switcher{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:#f4f4f2;color:#111;border-radius:999px;padding:4px 4px 4px 14px;font:600 12px system-ui,sans-serif;z-index:99;box-shadow:0 6px 24px #000a}
+.switcher button{border:0;background:transparent;padding:6px 12px;border-radius:999px;cursor:pointer;font:inherit;color:#444}
+.switcher button.on{background:#111;color:#fff}
+.switcher small{color:#888;font-weight:500;margin:0 8px}
+.host{width:900px;height:24px;background:#2b2d31;color:#9a9ea5;font:11px system-ui,sans-serif;display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:6px 6px 0 0}
+.host i{width:9px;height:9px;border-radius:50%;background:#55585e}
+#frame{width:900px;height:560px;position:relative;overflow:hidden;display:flex;background:var(--bg);color:var(--txt);font:12px/1.25 var(--font);user-select:none;-webkit-user-select:none}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:88px;flex:none;display:flex;align-items:center;gap:18px;padding:0 18px;background:var(--top);border-bottom:1px solid var(--line);position:relative}
+.brand{display:flex;flex-direction:column;gap:3px;width:118px}
+.brand b{font-size:22px;line-height:1}
+.brand small{font-size:9px;letter-spacing:.16em;color:var(--dim)}
+.knobs{display:flex;gap:6px}
+.knob{display:flex;flex-direction:column;align-items:center;gap:1px;cursor:ns-resize;touch-action:none;width:58px}
+.knob svg{width:46px;height:46px;display:block;overflow:visible}
+.k-lbl{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.k-val{font:11px var(--mono);color:var(--readout);min-width:48px;text-align:center}
+.k-tick,.k-track,.k-arc,.k-ptr{fill:none;stroke-linecap:round}
+.tgs{display:flex;gap:14px;margin-left:auto;align-items:center}
+/* toggle markup: .tg > .tg-cap + .tg-body(.tg-led + .tg-track>.tg-thumb) + .tg-val(i.off + i.on) */
+.tg{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit}
+.tg-cap{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+.tg-body{display:flex;align-items:center;gap:6px}
+.tg-track{position:relative;display:block}
+.tg-thumb,.tg-led{display:block}
+.tg-val i{font-style:normal;display:none}
+.tg:not(.on) .tg-val .off,.tg.on .tg-val .on{display:inline}
+.bar2{height:34px;flex:none;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--bar2)}
+.fld{display:flex;align-items:center;gap:6px}
+.fld>label,.lbl{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+select,.btn{font:inherit;font-size:11px;color:var(--txt);background:var(--ctl);border:1px solid var(--ctl-line);border-radius:var(--r);padding:0 8px;height:24px;cursor:pointer;outline:none}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.sm{height:20px;padding:0 6px;font-size:10px}
+.sp{flex:1}
+.lname{color:var(--dim);font-style:italic}
+.piano-wrap{padding:9px 10px 0;flex:none}
+.piano{position:relative;height:116px}
+.key{position:absolute;top:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;cursor:pointer;overflow:hidden;padding-bottom:4px}
+.key.w{height:100%;z-index:1}
+.key.b{height:62%;z-index:2;padding-bottom:3px}
+.key.b.learn::before{top:4px}
+.key svg{display:block;flex:none}
+.kamt{font:700 9px/1 var(--mono)}
+.kname{font-size:8px;opacity:.55}
+.key.learn{animation:learn .8s infinite}
+.key.learn::before{content:"LEARN";position:absolute;top:75px;left:0;right:0;text-align:center;font:700 7px/1 var(--font);letter-spacing:.05em;color:var(--learn)}
+@keyframes learn{50%{box-shadow:inset 0 0 0 3px var(--learn),0 0 14px var(--learn)}}
+.status{height:26px;flex:none;display:flex;align-items:center;gap:14px;padding:0 12px;font-size:11px;color:var(--dim)}
+.status b.lrn{color:var(--learn);letter-spacing:.1em}
+#held{font-family:var(--mono);color:var(--readout)}
+.ed{flex:1;display:flex;gap:14px;padding:10px 12px;background:var(--panel);border-top:1px solid var(--line);min-height:0}
+.ed.empty{align-items:center;justify-content:center;color:var(--dim)}
+.ed-l{width:476px;flex:none;display:flex;flex-direction:column;gap:6px}
+.ed-h{display:flex;align-items:center;gap:8px;height:20px}
+.ed-h .ttl{color:var(--dim)} .ed-h .ttl b{color:var(--txt)}
+canvas.curve{display:block;touch-action:none;cursor:crosshair;border-radius:var(--r)}
+.hint{font-size:10px;color:var(--dim)}
+.ed-r{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0}
+.blk-h{display:flex;align-items:center;gap:10px}
+.blk-note{font:600 20px/1 var(--disp)}
+.blk-note small{font:10px var(--mono);color:var(--dim);margin-left:6px}
+.row{display:flex;align-items:flex-start;gap:14px}
+.durf{display:flex;flex-direction:column;gap:5px;flex:1}
+.chk{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--dim);cursor:pointer}
+.chk input{accent-color:var(--acc);margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips .btn{height:20px;font-size:10px;padding:0 7px}
+.chips.fac .btn{opacity:.75;border-style:dashed}
+.btn.on{background:var(--acc);border-color:var(--acc);color:var(--on-fg)}
+.btn.armed{animation:armed .8s infinite;background:var(--learn);border-color:var(--learn);color:#fff}
+@keyframes armed{50%{box-shadow:0 0 0 3px var(--learn),0 0 16px var(--learn)}}
+.badge{font-size:10px;padding:1px 7px;border-radius:9px;background:var(--badge);color:var(--badge-fg);white-space:nowrap}
+.meter{width:56px;flex:none;position:relative;background:var(--mbg);border-left:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:10px 0}
+.m-lbl{font-size:9px;letter-spacing:.14em;color:var(--dim)}
+.m-val{font:700 12px var(--mono);color:var(--readout);margin:4px 0 8px;min-width:44px;text-align:center}
+.m-track{position:relative;flex:1;width:14px;margin-left:22px;margin-bottom:8px}
+.m-bg,.m-fill{position:absolute;inset:0}
+.m-zero{position:absolute;left:-5px;right:-5px;top:50%;height:1px;background:var(--dim)}
+.m-tick{position:absolute;right:20px;font:9px var(--mono);color:var(--dim);transform:translateY(-50%);white-space:nowrap}
+.pop{position:absolute;z-index:30;padding:8px;background:var(--pop);border:1px solid var(--ctl-line);border-radius:var(--r);box-shadow:0 12px 40px #000c;color:var(--txt)}
+.ptabs{display:flex;gap:4px;margin-bottom:8px}
+.dgrid{display:grid;grid-template-columns:40px repeat(3,56px);gap:3px;align-items:center}
+.dgrid span{font-size:9px;color:var(--dim);text-align:center}
+.dgrid .btn{height:20px;font-size:10px;padding:0}
+.menu{display:flex;flex-direction:column;min-width:190px;padding:4px}
+.menu .btn{border:0;background:none;text-align:left;height:24px}
+.menu .btn:hover{background:var(--ctl)}
+.menu hr{border:0;border-top:1px solid var(--ctl-line);margin:4px 0;width:100%}
+.menu .lbl{padding:4px 8px 2px}
+.toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--pop);border:1px solid var(--acc);color:var(--txt);padding:6px 14px;border-radius:var(--r);z-index:40;font-size:11px}
+
+/* ================= SKIN A: hardware / stompbox ================= */
+.skin-a{--bg:#1a1b1d;--top:#3e4145;--bar2:#141516;--panel:#1d1e21;--line:#050505;--txt:#ece8df;--dim:#9b968b;--acc:#ff2a1a;--acc2:#ffb020;--learn:#ffb020;--ctl:#1a1b1d;--ctl-line:#000;--r:3px;
+  --font:'Barlow Condensed',sans-serif;--disp:'Barlow Condensed',sans-serif;--mono:'Share Tech Mono',monospace;--readout:#ff3b2a;--on-fg:#fff;--badge:#3a1410;--badge-fg:#ffb3a8;--pop:#1e1f22;--mbg:#141516;
+  --scr:#0c0605;--grid:#2a1411;--zero:#5a2a24;--fill:rgba(255,42,26,.13);--glow:9;--pt:#0c0605;--hdl:#ffb020}
+.skin-a #frame{background:radial-gradient(120% 90% at 30% 0,#2a2b2e,#141517 70%);font-size:13px}
+.skin-a .top{background:repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 1px,transparent 1px 3px),linear-gradient(180deg,#72757a,#4a4d52 50%,#34373b);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(0,0,0,.6)}
+.skin-a .top::before,.skin-a .top::after{content:"";position:absolute;top:7px;left:7px;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f2f2f2,#7a7a7a 55%,#2a2a2a);box-shadow:0 1px 1px #000}
+.skin-a .top::after{left:auto;right:7px}
+.skin-a .brand b{font-style:italic;font-weight:800;font-size:24px;letter-spacing:.02em;background:#e3261b;color:#fff;padding:3px 9px 2px;transform:skew(-8deg);align-self:flex-start;box-shadow:0 2px 0 #7a0e08,0 3px 6px #000a;text-shadow:0 1px 0 #7a0e08}
+.skin-a .brand b span{color:#1a0503}
+.skin-a .brand small,.skin-a .top .k-lbl,.skin-a .top .tg-cap{color:#141414;text-shadow:0 1px 0 rgba(255,255,255,.35);font-weight:700}
+.skin-a .k-val{background:#0a0404;border:1px solid #000;border-radius:2px;box-shadow:inset 0 1px 3px #000;text-shadow:0 0 6px rgba(255,50,30,.85);padding:1px 0}
+.skin-a .k-tick{stroke:#1a1a1a;stroke-width:1.2}
+.skin-a .ed .k-tick,.skin-a .k-tick.dark{stroke:#77736b}
+.skin-a .k-track{stroke:#3a0d09;stroke-width:3.4;stroke-dasharray:0 4.4}
+.skin-a .k-arc{stroke:var(--acc);stroke-width:3.4;stroke-dasharray:0 4.4;filter:drop-shadow(0 0 2.5px #ff2a1a)}
+.skin-a .k-skirt{fill:url(#gSkirtA);stroke:#0a0a0a;stroke-width:2.6;stroke-dasharray:1.1 1.3}
+.skin-a .k-cap{fill:url(#gCapA);stroke:#000;stroke-width:.8}
+.skin-a .k-ptr{stroke:#f4f1ea;stroke-width:2.6}
+.skin-a .knob svg{filter:drop-shadow(0 3px 3px rgba(0,0,0,.7))}
+/* A toggle: chrome bat lever on hex nut + red status LED */
+.skin-a .tg-track{width:24px;height:24px;margin:11px 0;border-radius:50%;background:radial-gradient(circle,#0c0c0c 0 4px,#8d9095 4.5px 6.5px,#e2e4e8 7px 9px,#5b5e62 10px 11px,#2a2b2e 12px);box-shadow:0 2px 3px #000a}
+.skin-a .tg-thumb{position:absolute;left:50%;bottom:50%;width:6px;height:19px;margin-left:-3px;border-radius:3px;background:linear-gradient(90deg,#6d7075,#fff 45%,#8e9196);transform-origin:50% 100%;transform:rotate(180deg) scaleY(.85);transition:transform .14s cubic-bezier(.5,1.8,.5,1)}
+.skin-a .tg-thumb::after{content:"";position:absolute;left:-2px;top:-4px;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#9a9da2 60%,#55585c)}
+.skin-a .tg.on .tg-thumb{transform:rotate(0deg)}
+.skin-a .tg-led{width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#6a2018,#2a0705);box-shadow:inset 0 0 2px #000,0 0 0 2px #1a1a1a}
+.skin-a .tg.on .tg-led{background:radial-gradient(circle at 40% 35%,#ffd0c8,#ff2a1a 45%,#b00);box-shadow:0 0 9px 3px rgba(255,42,26,.65),0 0 0 2px #1a1a1a}
+.skin-a .tg-val{font:11px var(--mono);color:var(--readout);background:#0a0404;padding:0 5px;border-radius:2px;box-shadow:inset 0 1px 3px #000;text-shadow:0 0 6px rgba(255,50,30,.85);min-width:46px;text-align:center}
+.skin-a .tg{gap:0}
+.skin-a select,.skin-a .btn{background:linear-gradient(#2e2f33,#151618);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 1px 2px #000;text-transform:uppercase;letter-spacing:.06em;font-weight:700;font-size:12px}
+.skin-a .btn.on{background:linear-gradient(#ff4a36,#b8140a);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 10px rgba(255,42,26,.5)}
+.skin-a .chips .btn{font-size:11px}
+.skin-a .bar2{box-shadow:inset 0 1px 0 #2a2b2e}
+.skin-a .key.w{background:linear-gradient(180deg,#d9d2c0,#f6f2e8 12%,#e8e1d0);border:1px solid #1a1a1a;border-top:0;border-radius:0 0 4px 4px;color:#3a3530;box-shadow:inset 0 -4px 0 #cfc6b2}
+.skin-a .key.b{background:linear-gradient(90deg,#0c0c0c,#2e2f32 40%,#0c0c0c);border:1px solid #000;border-radius:0 0 3px 3px;color:#d6d0c4;box-shadow:inset 0 -6px 0 #3a3b3f,0 3px 4px #0009}
+.skin-a .piano{background:#000;border-top:5px solid #6a0d07;box-shadow:0 2px 0 #000}
+.skin-a .key.bound .th{color:#a3140b}.skin-a .key.b.bound .th{color:#ff5a46}
+.skin-a .key.bound .kamt{color:#a3140b}.skin-a .key.b.bound .kamt{color:#ff6a56}
+.skin-a .key.bound::after{content:"";position:absolute;top:5px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#ff2a1a;box-shadow:0 0 6px #ff2a1a}
+.skin-a .key.sel{box-shadow:inset 0 0 0 2px var(--acc2),inset 0 -6px 0 var(--acc2)}
+.skin-a .key.w.held{background:linear-gradient(#ffd9d2,#ff9b8c);box-shadow:inset 0 0 14px #ff2a1a}
+.skin-a .key.b.held{background:linear-gradient(#b8140a,#5a0a05);box-shadow:0 0 14px #ff2a1a}
+.skin-a .ed{background:repeating-linear-gradient(90deg,rgba(255,255,255,.015) 0 1px,transparent 1px 3px),#1d1e21;box-shadow:inset 0 2px 6px #000a}
+.skin-a canvas.curve{box-shadow:0 0 0 2px #000,0 0 0 3px #3a3c40,inset 0 0 20px #000}
+.skin-a .blk-note{color:var(--readout);text-shadow:0 0 8px rgba(255,42,26,.6);font-family:var(--mono)}
+.skin-a .m-bg{background:linear-gradient(#5a0e08,#3a2a08 25%,#0a2a0a 50%,#3a2a08 75%,#5a0e08);opacity:.55;-webkit-mask:repeating-linear-gradient(#000 0 3px,transparent 3px 5px);mask:repeating-linear-gradient(#000 0 3px,transparent 3px 5px)}
+.skin-a .m-fill{background:linear-gradient(#ff2a1a,#ffb020 25%,#4cff6a 50%,#ffb020 75%,#ff2a1a);-webkit-mask:repeating-linear-gradient(#000 0 3px,transparent 3px 5px);mask:repeating-linear-gradient(#000 0 3px,transparent 3px 5px);filter:drop-shadow(0 0 4px rgba(255,80,40,.8))}
+.skin-a .m-track{background:#050505;box-shadow:0 0 0 2px #000,0 0 0 3px #3a3c40}
+.skin-a .meter{background:linear-gradient(90deg,#141516,#1d1e21)}
+
+/* ================= SKIN B: flat minimal dark ================= */
+.skin-b{--bg:#18191c;--top:#1d1e22;--bar2:#18191c;--panel:#1b1c1f;--line:#2a2c30;--txt:#e4e4e6;--dim:#85888f;--acc:#ff9a3c;--acc2:#ff9a3c;--learn:#ff9a3c;--ctl:#232428;--ctl-line:#33353a;--r:3px;
+  --font:'IBM Plex Sans',sans-serif;--disp:'IBM Plex Sans',sans-serif;--mono:'IBM Plex Mono',monospace;--readout:#e4e4e6;--on-fg:#17120c;--badge:#2a2c30;--badge-fg:#c9cbd0;--pop:#232428;--mbg:#1b1c1f;
+  --scr:#141517;--grid:#222327;--zero:#3a3c42;--fill:rgba(255,154,60,.10);--glow:0;--pt:#141517;--hdl:#e4e4e6}
+.skin-b .brand b{font-weight:600;font-size:19px;letter-spacing:-.01em}
+.skin-b .brand b span{color:var(--acc)}
+.skin-b .k-tick,.skin-b .k-skirt{display:none}
+.skin-b .k-track{stroke:#303237;stroke-width:2.5}
+.skin-b .k-arc{stroke:var(--acc);stroke-width:2.5}
+.skin-b .k-cap{fill:#232428;stroke:#3a3c42;stroke-width:1}
+.skin-b .k-ptr{stroke:#e4e4e6;stroke-width:2}
+/* B toggle: segmented two-way with sliding accent block */
+.skin-b .tg{align-items:flex-start}
+.skin-b .tg-body{display:none}
+.skin-b .tg-val{display:grid;grid-template-columns:1fr 1fr;position:relative;border:1px solid var(--ctl-line);border-radius:3px;background:#141517;height:24px;padding:1px}
+.skin-b .tg-val::before{content:"";position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);background:var(--acc);border-radius:2px;transition:transform .18s cubic-bezier(.3,.7,.2,1)}
+.skin-b .tg.on .tg-val::before{transform:translateX(100%)}
+.skin-b .tg-val i{display:block!important;position:relative;padding:0 9px;line-height:20px;font-size:11px;text-align:center;color:var(--dim);transition:color .15s}
+.skin-b .tg:not(.on) .off,.skin-b .tg.on .on{color:#17120c!important;font-weight:600}
+.skin-b select:hover,.skin-b .btn:hover:not(:disabled){border-color:#4a4d54}
+.skin-b .key.w{background:#d4d5d8;border-right:1px solid #18191c;color:#2a2b2e}
+.skin-b .key.b{background:#2a2b2f;border:1px solid #18191c;border-top:0;color:#c9cbd0}
+.skin-b .key.bound .th{color:#2a2b2e}.skin-b .key.b.bound .th{color:#e4e4e6}
+.skin-b .key.bound::after{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--acc)}
+.skin-b .key.w.bound{background:#e6e7ea}
+.skin-b .key.sel{box-shadow:inset 0 0 0 2px var(--acc)}
+.skin-b .key.w.held{background:var(--acc)}
+.skin-b .key.b.held{background:#c06a1c}
+.skin-b .m-track{width:6px;background:#26272b;border-radius:3px;margin-left:30px}
+.skin-b .m-fill{background:var(--acc);border-radius:3px}
+.skin-b .m-tick{right:14px}
+.skin-b canvas.curve{box-shadow:0 0 0 1px var(--line)}
+
+/* ================= SKIN C: bold synth / neon ================= */
+.skin-c{--bg:#0b0716;--top:#110a22;--bar2:#0e081d;--panel:#0f0920;--line:#2a1a52;--txt:#efe9ff;--dim:#8f7fc0;--acc:#22f0ff;--acc2:#ff2bd6;--learn:#ff2bd6;--ctl:#160d2e;--ctl-line:#3b2470;--r:7px;
+  --font:'Chakra Petch',sans-serif;--disp:'Audiowide',sans-serif;--mono:'Chakra Petch',monospace;--readout:#22f0ff;--on-fg:#0b0716;--badge:#2a1050;--badge-fg:#ff9cf0;--pop:#140c2a;--mbg:#0d0820;
+  --scr:#0a0619;--grid:#1f1440;--zero:#4a2d8a;--fill:rgba(34,240,255,.10);--glow:14;--pt:#0a0619;--hdl:#ff2bd6}
+.skin-c #frame{background:linear-gradient(rgba(255,43,214,.05) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,rgba(34,240,255,.04) 1px,transparent 1px) 0 0/22px 22px,radial-gradient(100% 80% at 70% 0,#1d0d3c,#0b0716 70%)}
+.skin-c .top{background:linear-gradient(180deg,rgba(40,18,84,.85),rgba(17,10,34,.85));border-bottom:1px solid #ff2bd6;box-shadow:0 1px 16px rgba(255,43,214,.35)}
+.skin-c .brand b{font-family:'Audiowide',sans-serif;font-weight:400;font-size:21px;background:linear-gradient(90deg,#22f0ff,#ff2bd6);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,43,214,.6))}
+.skin-c .k-val,.skin-c .tg-val,.skin-c #held,.skin-c .m-val{text-shadow:0 0 8px rgba(34,240,255,.8)}
+.skin-c .k-tick,.skin-c .k-skirt{display:none}
+.skin-c .k-track{stroke:#22154a;stroke-width:4.5}
+.skin-c .k-arc{stroke:url(#gNeon);stroke-width:4.5;filter:drop-shadow(0 0 3px #ff2bd6) drop-shadow(0 0 6px rgba(34,240,255,.6))}
+.skin-c .k-cap{fill:url(#gCapC);stroke:#7a52ff;stroke-width:1.4}
+.skin-c .k-ptr{stroke:#fff;stroke-width:2.4;filter:drop-shadow(0 0 3px #22f0ff)}
+/* C toggle: glowing pill with springy orb */
+.skin-c .tg-led{display:none}
+.skin-c .tg-track{width:46px;height:22px;border-radius:11px;background:#170c30;border:1px solid #3b2470;box-shadow:inset 0 0 8px #000;transition:background .2s,box-shadow .2s}
+.skin-c .tg-thumb{position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#5c4a8f;transition:left .25s cubic-bezier(.5,1.7,.4,1),background .2s,box-shadow .2s}
+.skin-c .tg.on .tg-track{background:linear-gradient(90deg,#ff2bd6,#22f0ff);border-color:transparent;box-shadow:0 0 12px rgba(255,43,214,.7),0 0 26px rgba(34,240,255,.35)}
+.skin-c .tg.on .tg-thumb{left:27px;background:#fff;box-shadow:0 0 8px #fff,0 0 16px #22f0ff}
+.skin-c .tg-val{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.skin-c .tg.on .tg-val{color:var(--acc)}
+.skin-c .tg:not(.on) .tg-val{text-shadow:none}
+.skin-c select,.skin-c .btn{font-weight:600;letter-spacing:.03em}
+.skin-c select:hover,.skin-c .btn:hover:not(:disabled){border-color:#ff2bd6;box-shadow:0 0 10px rgba(255,43,214,.45)}
+.skin-c .btn.on{background:linear-gradient(90deg,#ff2bd6,#22f0ff);border-color:transparent;box-shadow:0 0 12px rgba(255,43,214,.5)}
+.skin-c .piano{filter:drop-shadow(0 0 10px rgba(122,82,255,.25))}
+.skin-c .key.w{background:linear-gradient(#1c1238,#120b26);border:1px solid #3b2470;border-top:0;border-radius:0 0 6px 6px;color:#8f7fc0}
+.skin-c .key.b{background:#06030e;border:1px solid #2a1a52;border-top:0;border-radius:0 0 5px 5px;color:#8f7fc0}
+.skin-c .key.bound .th,.skin-c .key.bound .kamt{color:#22f0ff;filter:drop-shadow(0 0 3px #22f0ff)}
+.skin-c .key.w.bound{background:linear-gradient(#1c1238,#1a1f4a);border-color:#4a3a9a}
+.skin-c .key.sel{box-shadow:inset 0 0 0 2px #22f0ff,inset 0 0 18px rgba(34,240,255,.35)}
+.skin-c .key.held{background:linear-gradient(#ff2bd6,#7a1aff)!important;box-shadow:0 0 20px #ff2bd6!important;color:#fff}
+.skin-c .key.held .th,.skin-c .key.held .kamt{color:#fff}
+.skin-c .ed{background:rgba(15,9,32,.85);border-top:1px solid #3b2470}
+.skin-c canvas.curve{box-shadow:0 0 0 1px #3b2470,0 0 18px rgba(122,82,255,.25)}
+.skin-c .blk-note{background:linear-gradient(90deg,#22f0ff,#ff2bd6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.skin-c .m-track{width:12px;border-radius:6px;background:#170c30;box-shadow:inset 0 0 6px #000,0 0 0 1px #3b2470}
+.skin-c .m-fill{background:linear-gradient(#ff2bd6,#22f0ff 50%,#ff2bd6);border-radius:6px;filter:drop-shadow(0 0 6px #ff2bd6)}
+.skin-c .meter{border-left:1px solid #ff2bd6;box-shadow:-1px 0 16px rgba(255,43,214,.3)}
+.skin-c .pop{box-shadow:0 0 0 1px #ff2bd6,0 0 30px rgba(255,43,214,.35),0 12px 40px #000c}
+</style>
+</head>
+<body class="skin-a">
+<div class="switcher">Skin
+  <button data-skin="a">A · Hardware</button><button data-skin="b">B · Minimal</button><button data-skin="c">C · Neon</button>
+  <small>keys 1/2/3</small></div>
+<div class="host"><i></i><i></i><i></i>&nbsp;REAPER — FX: VST3: ShiftKey (mock host window 900×560)</div>
+<div id="frame"></div>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <radialGradient id="gCapA" cx=".4" cy=".32" r=".8"><stop offset="0" stop-color="#55575c"/><stop offset=".55" stop-color="#1e1f22"/><stop offset="1" stop-color="#0a0a0b"/></radialGradient>
+  <radialGradient id="gSkirtA" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#2e2f33"/><stop offset="1" stop-color="#0e0e10"/></radialGradient>
+  <radialGradient id="gCapC" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#3a2470"/><stop offset="1" stop-color="#0d0720"/></radialGradient>
+  <linearGradient id="gNeon" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22f0ff"/><stop offset="1" stop-color="#ff2bd6"/></linearGradient>
+</defs></svg>
+<script>
+// ================= utils / model =================
+const dpr = window.devicePixelRatio || 1;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const clone = o => JSON.parse(JSON.stringify(o));
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+const NN = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const noteName = n => NN[n % 12] + (Math.floor(n / 12) - 1);
+const isB = n => [1,3,6,8,10].includes(n % 12);
+const sgn = (v, d = 0) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(d);
+// Breakpoint Curve: segment u^(2^(3k))
+function evalShape(sh, x) {
+  const p = sh.points, n = p.length;
+  if (x <= p[0][0]) return p[0][1];
+  if (x >= p[n - 1][0]) return p[n - 1][1];
+  let i = 0; while (i < n - 2 && x >= p[i + 1][0]) i++;
+  const [t0, v0] = p[i], [t1, v1] = p[i + 1];
+  if (t1 <= t0) return v1;
+  return v0 + (v1 - v0) * Math.pow((x - t0) / (t1 - t0), Math.pow(2, 3 * (sh.tension[i] || 0)));
+}
+const BPM = 120;
+const DGRID = []; // [label, num, den]
+for (const b of [64, 32, 16, 8, 4, 2, 1]) for (const [sfx, nu, de] of [['', 1, b], ['.', 3, 2 * b], ['T', 2, 3 * b]]) { const g = gcd(nu, de); DGRID.push(['1/' + b + sfx, nu / g, de / g]); }
+const durMs = d => d.ms ?? (d.bars ? d.bars * 4 : d.num / d.den * 4) * 60000 / BPM;
+const fmtDur = d => 'ms' in d ? d.ms + ' ms' : d.bars ? d.bars + (d.bars > 1 ? ' bars' : ' bar') : (DGRID.find(g => g[1] === d.num && g[2] === d.den)?.[0] ?? d.num + '/' + d.den);
+const sameDur = (a, b) => a && b && JSON.stringify(a) === JSON.stringify(b);
+
+const FACTORY = {
+  instant: { points: [[0,1],[1,1]], tension: [0] }, linear: { points: [[0,0],[1,1]], tension: [0] },
+  log: { points: [[0,0],[1,1]], tension: [-0.5] }, exp: { points: [[0,0],[1,1]], tension: [0.5] },
+  'up-down': { points: [[0,0],[0.5,1],[1,0]], tension: [0,0] }, 'S-curve': { points: [[0,0],[0.5,0.5],[1,1]], tension: [0.4,-0.4] },
+  stairs: { points: [[0,0],[0.25,0],[0.25,1/3],[0.5,1/3],[0.5,2/3],[0.75,2/3],[0.75,1],[1,1]], tension: [0,0,0,0,0,0,0] },
+};
+console.assert(evalShape(FACTORY.linear, .5) === .5 && evalShape(FACTORY.stairs, .25) === 1/3, 'evalShape');
+let uidN = 0;
+const uid = () => 's' + (uidN++);
+const copyFactory = name => { const id = uid(); S.layout.shapes.push({ id, name, ...clone(FACTORY[name]) }); return id; };
+
+const S = {
+  p: { basePitch: 0, fine: 0, mix: 100, formant: false, engine: 0, midiCh: 0, mixLaw: true, dryAlign: true, quality: false, semis: true },
+  layout: { name: 'Factory Demo', globalDuration: { num: 1, den: 8 }, shapes: [], bindings: [] },
+  sel: 52, learn: 57, pop: null, menu: false, toast: '',
+};
+{
+  const f = {}; for (const n of Object.keys(FACTORY)) f[n] = copyFactory(n);
+  const dr = uid(); S.layout.shapes.push({ id: dr, name: 'dip-rise', points: [[0,0],[0.3,-0.3],[1,1]], tension: [0.3,-0.2] });
+  const B = (note, shape, amount, duration) => S.layout.bindings.push({ note, block: duration ? { shape, amount, duration } : { shape, amount } });
+  B(48, f.instant, -12); B(50, f.linear, 2); B(52, f['S-curve'], 12, { num: 1, den: 4 }); B(53, f['up-down'], 1, { ms: 250 });
+  B(55, f.linear, -2, { ms: 600 }); B(57, f.stairs, 7, { num: 1, den: 2 }); B(59, dr, -5, { num: 1, den: 4 }); B(60, dr, 5, { num: 1, den: 4 });
+  B(64, f.exp, 7, { num: 3, den: 16 }); B(67, f.log, -24, { bars: 1 }); B(72, f['up-down'], 12, { num: 1, den: 12 });
+}
+const binding = n => S.layout.bindings.find(b => b.note === n);
+const shape = id => S.layout.shapes.find(s => s.id === id);
+const usage = id => S.layout.bindings.filter(b => b.block.shape === id).length;
+const blk = () => binding(S.sel)?.block;
+const gcShapes = () => { S.layout.shapes = S.layout.shapes.filter(s => usage(s.id)); };
+const H = { u: [], r: [] };
+const snap = () => { H.u.push(JSON.stringify(S.layout)); H.r = []; };
+function undoRedo(from, to) { if (!from.length) return; to.push(JSON.stringify(S.layout)); S.layout = JSON.parse(from.pop()); if (S.learn != null && !binding(S.learn)) S.learn = null; render(); }
+let toastT;
+const toast = m => { S.toast = m; clearTimeout(toastT); toastT = setTimeout(() => { S.toast = ''; render(); }, 1800); };
+
+const ENGINES = ['Signalsmith', 'Signalsmith LowLat', 'Rubber Band', 'Mono fat1', 'Mono fat1 Fast', 'Mono PSOLA'];
+const TG = { formant: ['Formant', 'Off', 'On'], mixLaw: ['Mix law', 'Linear', 'Eq-pwr'], dryAlign: ['Dry align', 'Off', 'On'], quality: ['Quality', 'Normal', 'High'], semis: ['Y axis', 'Norm', 'Semi'] };
+const KN = {
+  basePitch: { l: 'Pitch', min: -24, max: 24, def: 0, step: 1, bi: 1, f: v => sgn(v) + ' st', get: () => S.p.basePitch, set: v => S.p.basePitch = v },
+  fine: { l: 'Fine', min: -100, max: 100, def: 0, step: 1, bi: 1, f: v => sgn(v) + ' ¢', get: () => S.p.fine, set: v => S.p.fine = v },
+  mix: { l: 'Mix', min: 0, max: 100, def: 100, step: 1, f: v => v + ' %', get: () => S.p.mix, set: v => S.p.mix = v },
+  amount: { l: 'Amount', min: -24, max: 24, def: 2, step: 1, bi: 1, lay: 1, f: v => sgn(v) + ' st', get: () => blk().amount, set: v => blk().amount = v },
+};
+
+// ================= views =================
+const F = document.getElementById('frame');
+const PW = 824, LO = 36, HI = 83, CW = 476, CH = 214;
+const P = (a, r) => [30 + r * Math.sin(a * Math.PI / 180), 30 - r * Math.cos(a * Math.PI / 180)];
+const arc = (a0, a1, r) => { if (a1 - a0 < .5) return ''; const [x0, y0] = P(a0, r), [x1, y1] = P(a1, r); return `M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
+function knobInner(k) {
+  const d = KN[k], v = d.get(), a = -135 + 270 * (v - d.min) / (d.max - d.min), a0 = d.bi ? 0 : -135;
+  let ticks = ''; for (let i = 0; i <= 10; i++) { const t = -135 + 27 * i, [x0, y0] = P(t, 27.5), [x1, y1] = P(t, i % 5 ? 29.5 : 31); ticks += `<line class="k-tick" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"/>`; }
+  const [px0, py0] = P(a, 5), [px1, py1] = P(a, 15);
+  return `<svg viewBox="0 0 60 60">${ticks}<path class="k-track" d="${arc(-135, 135, 24)}"/><path class="k-arc" d="${arc(Math.min(a0, a), Math.max(a0, a), 24)}"/>`
+    + `<circle class="k-skirt" cx="30" cy="30" r="19.5"/><circle class="k-cap" cx="30" cy="30" r="15"/><line class="k-ptr" x1="${px0}" y1="${py0}" x2="${px1}" y2="${py1}"/></svg>`
+    + `<div class="k-val">${d.f(v)}</div><div class="k-lbl">${d.l}</div>`;
+}
+const knob = k => `<div class="knob" data-k="${k}" title="drag ↕ · Shift = fine · double-click = reset">${knobInner(k)}</div>`;
+const tg = id => `<button class="tg${S.p[id] ? ' on' : ''}" data-act="tg" data-tg="${id}"><span class="tg-cap">${TG[id][0]}</span>`
+  + `<span class="tg-body"><span class="tg-led"></span><span class="tg-track"><span class="tg-thumb"></span></span></span>`
+  + `<span class="tg-val"><i class="off">${TG[id][1]}</i><i class="on">${TG[id][2]}</i></span></button>`;
+function geo(b) {
+  const m = S.p.semis && b.amount < 0 ? -1 : 1, L = 38, R = 10, T = 10, Bt = 12, w = CW - L - R, h = CH - T - Bt;
+  return { m, X: t => L + t * w, Y: v => T + (1 - v * m) / 2 * h, T: x => clamp((x - L) / w, 0, 1), V: y => m * (1 - 2 * (y - T) / h) };
+}
+function thumb(sh, amt, w, h) {
+  const m = S.p.semis && amt < 0 ? -1 : 1; let d = '';
+  for (let i = 0; i <= 30; i++) { const t = i / 30; d += (i ? 'L' : 'M') + (t * w).toFixed(1) + ' ' + ((1 - evalShape(sh, t) * m) / 2 * (h - 2) + 1).toFixed(1); }
+  return `<svg class="th" width="${w}" height="${h}"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+}
+function piano() {
+  let nW = 0; for (let n = LO; n <= HI; n++) if (!isB(n)) nW++;
+  const ww = PW / nW, bw = ww * .62; let wi = 0, o = '';
+  for (let n = LO; n <= HI; n++) {
+    const b = binding(n), bl = isB(n), left = bl ? wi * ww - bw / 2 : wi * ww, w = bl ? bw : ww; if (!bl) wi++;
+    const cls = ['key', bl ? 'b' : 'w', b && 'bound', n === S.sel && 'sel', play && play.note === n && 'held', S.learn === n && 'learn'].filter(Boolean).join(' ');
+    o += `<div class="${cls}" data-act="key" data-n="${n}" style="left:${left}px;width:${w}px" title="${noteName(n)}${b ? ' · ' + shape(b.block.shape).name : ''}">`
+      + (b ? thumb(shape(b.block.shape), b.block.amount, Math.floor(w - (bl ? 5 : 8)), bl ? 9 : 12) + `<span class="kamt">${sgn(b.block.amount)}</span>` : '')
+      + (!bl && n % 12 === 0 ? `<span class="kname">${noteName(n)}</span>` : '') + '</div>';
+  }
+  return o;
+}
+function editor() {
+  const b = blk(); if (!b) return `<div class="ed empty">Click a key to edit its Block · unbound key = new Block</div>`;
+  const sh = shape(b.shape), n = usage(b.shape), gd = S.layout.globalDuration;
+  return `<div class="ed"><div class="ed-l"><div class="ed-h"><span class="ttl">Shape · <b>${sh.name}</b></span>`
+    + (n > 1 ? `<span class="badge">used by ${n} Blocks</span><button class="btn sm" data-act="unique">Make unique</button>` : '')
+    + (S.p.semis && b.amount < 0 ? `<span class="badge">mirrored</span>` : '') + `</div>`
+    + `<canvas class="curve" width="${CW * dpr}" height="${CH * dpr}" style="width:${CW}px;height:${CH}px"></canvas>`
+    + `<div class="hint">click = add point · drag = move · double-click = delete · ◆ drag = tension</div></div>`
+    + `<div class="ed-r"><div class="blk-h"><div class="blk-note">${noteName(S.sel)}<small>note ${S.sel}</small></div><span class="sp"></span>`
+    + `<button class="btn ${S.learn === S.sel ? 'armed' : ''}" data-act="learn">${S.learn === S.sel ? 'Learning… play a note' : 'Learn'}</button></div>`
+    + `<div class="row">${knob('amount')}<div class="durf"><span class="lbl">Duration</span>`
+    + `<label class="chk"><input type="checkbox" data-act="useGlobal" ${b.duration ? '' : 'checked'}> use global (${fmtDur(gd)})</label>`
+    + `<button class="btn" data-act="dur" data-t="block" ${b.duration ? '' : 'disabled'}>${fmtDur(b.duration || gd)} ▾</button></div>${tg('semis')}</div>`
+    + `<div><span class="lbl">Layout Shapes</span><div class="chips">${S.layout.shapes.map(s => `<button class="btn${s.id === b.shape ? ' on' : ''}" data-act="shape" data-id="${s.id}">${s.name}<small> ${usage(s.id)}</small></button>`).join('')}</div></div>`
+    + `<div><span class="lbl">Factory (copies in)</span><div class="chips fac">${Object.keys(FACTORY).map(k => `<button class="btn" data-act="fac" data-name="${k}">+ ${k}</button>`).join('')}</div></div>`
+    + `</div></div>`;
+}
+function durPop() {
+  const o = S.pop, cur = o.t === 'global' ? S.layout.globalDuration : blk()?.duration || S.layout.globalDuration;
+  const cell = (lbl, d) => `<button class="btn${sameDur(d, cur) ? ' on' : ''}" data-act="dset" data-d='${JSON.stringify(d)}'>${lbl}</button>`;
+  let body = '';
+  if (o.tab === 'note') {
+    body = `<div class="dgrid"><span></span><span>straight</span><span>dotted</span><span>triplet</span>`;
+    for (let i = 0; i < DGRID.length; i += 3) body += `<span>${DGRID[i][0]}</span>` + DGRID.slice(i, i + 3).map(g => cell(g[0], { num: g[1], den: g[2] })).join('');
+    body += '</div>';
+  } else if (o.tab === 'bars') body = `<div class="chips">${[1, 2, 3, 4].map(n => cell(n + (n > 1 ? ' bars' : ' bar'), { bars: n })).join('')}</div>`;
+  else { const ms = cur.ms ?? Math.round(durMs(cur)); body = `<div class="fld"><input type="range" min="10" max="2000" step="10" value="${ms}" data-ms style="width:150px;accent-color:var(--acc)"><input type="number" min="1" max="10000" value="${ms}" data-ms class="btn" style="width:64px;cursor:text"> ms</div>`; }
+  return `<div class="pop" data-keep style="left:${o.x}px;top:${o.y}px"><div class="ptabs">${[['note', 'Note'], ['bars', 'Bars'], ['ms', 'ms']].map(([k, l]) => `<button class="btn${o.tab === k ? ' on' : ''}" data-act="ptab" data-tab="${k}">${l}</button>`).join('')}`
+    + `<span class="sp"></span><span class="lbl" style="align-self:center">${o.t === 'global' ? 'Global Duration' : 'Block Duration'}</span></div>${body}</div>`;
+}
+const MENU = ['@Presets', 'Factory Demo', 'Chromatic C3', 'Dive & Rise', '-', 'Load Layout…', 'Save Layout…', '-', 'Chromatic generator…'];
+function render() {
+  const gd = S.layout.globalDuration;
+  let mt = ''; for (const st of [48, 36, 24, 12, 0, -12, -24, -36, -48]) mt += `<span class="m-tick" style="top:${(1 - st / 48) * 50}%">${st > 0 ? '+' + st : st}</span>`;
+  F.innerHTML = `<div class="main">`
+    + `<div class="top"><div class="brand"><b>SHIFT<span>KEY</span></b><small>MIDI PITCH BLOCKS</small></div><div class="knobs">${knob('basePitch')}${knob('fine')}${knob('mix')}</div>`
+    + `<div class="tgs">${tg('formant')}${tg('mixLaw')}${tg('dryAlign')}${tg('quality')}</div></div>`
+    + `<div class="bar2"><div class="fld"><label>Engine</label><select data-sel="engine">${ENGINES.map((e, i) => `<option value="${i}"${i === S.p.engine ? ' selected' : ''}>${e}</option>`).join('')}</select></div>`
+    + `<div class="fld"><label>MIDI</label><select data-sel="midiCh">${['Omni', ...Array.from({ length: 16 }, (_, i) => 'Ch ' + (i + 1))].map((c, i) => `<option value="${i}"${i === S.p.midiCh ? ' selected' : ''}>${c}</option>`).join('')}</select></div>`
+    + `<div class="fld"><label>Duration</label><button class="btn" data-act="dur" data-t="global">${fmtDur(gd)} ▾</button></div><span class="sp"></span>`
+    + `<span class="lname">${S.layout.name}</span><button class="btn" data-act="undo" ${H.u.length ? '' : 'disabled'} title="Undo (Ctrl+Z)">↶</button>`
+    + `<button class="btn" data-act="redo" ${H.r.length ? '' : 'disabled'} title="Redo (Ctrl+Y)">↷</button><button class="btn" data-act="menu">Layout ▾</button></div>`
+    + `<div class="piano-wrap"><div class="piano">${piano()}</div></div>`
+    + `<div class="status">${S.learn != null ? `<span><b class="lrn">LEARN</b> armed on ${noteName(S.learn)} — click a key to bind it · Esc cancels</span>` : `<span>Click a key to select · unbound key adds a Block</span>`}<span class="sp"></span><span id="held"></span></div>`
+    + editor() + `</div>`
+    + `<div class="meter"><div class="m-lbl">PITCH</div><div class="m-val" id="mval"></div><div class="m-track"><div class="m-bg"></div><div class="m-fill" id="mfill"></div><div class="m-zero"></div>${mt}</div><div class="m-lbl">ST</div></div>`
+    + (S.pop ? durPop() : '')
+    + (S.menu ? `<div class="pop menu" data-keep style="right:70px;top:120px">${MENU.map(m => m === '-' ? '<hr>' : m[0] === '@' ? `<span class="lbl">${m.slice(1)}</span>` : `<button class="btn" data-act="mi" data-m="${m}">${m}</button>`).join('')}</div>` : '')
+    + (S.toast ? `<div class="toast">${S.toast}</div>` : '');
+  drawCurve(); lastV = null;
+}
+function drawCurve(pos) {
+  const c = F.querySelector('canvas.curve'), b = blk(); if (!c || !b) return;
+  const sh = shape(b.shape), g = geo(b), x = c.getContext('2d'), cs = getComputedStyle(document.body), V = n => cs.getPropertyValue(n).trim();
+  x.setTransform(dpr, 0, 0, dpr, 0, 0); x.fillStyle = V('--scr'); x.fillRect(0, 0, CW, CH);
+  const s = S.p.semis && b.amount ? Math.abs(b.amount) : 0;
+  x.font = '10px ' + V('--mono'); x.textAlign = 'right'; x.textBaseline = 'middle'; x.lineWidth = 1;
+  for (let i = 0; i <= 8; i++) { x.strokeStyle = V('--grid'); x.beginPath(); x.moveTo(g.X(i / 8) + .5, g.Y(g.m)); x.lineTo(g.X(i / 8) + .5, g.Y(-g.m)); x.stroke(); }
+  for (const f of [1, .5, 0, -.5, -1]) {
+    const y = Math.round(g.Y(f * g.m)) + .5; x.strokeStyle = f ? V('--grid') : V('--zero');
+    x.beginPath(); x.moveTo(g.X(0), y); x.lineTo(g.X(1), y); x.stroke();
+    x.fillStyle = V('--dim'); x.fillText(s ? sgn(f * s, f * s % 1 ? 1 : 0) : (f > 0 ? '+' : '') + f, g.X(0) - 5, y);
+  }
+  x.beginPath(); for (let i = 0; i <= 300; i++) { const t = i / 300; x.lineTo(g.X(t), g.Y(evalShape(sh, t))); }
+  x.lineTo(g.X(1), g.Y(0)); x.lineTo(g.X(0), g.Y(0)); x.closePath(); x.fillStyle = V('--fill'); x.fill();
+  x.beginPath(); for (let i = 0; i <= 300; i++) { const t = i / 300; x.lineTo(g.X(t), g.Y(evalShape(sh, t))); }
+  x.strokeStyle = V('--acc'); x.lineWidth = 2; x.lineJoin = 'round'; x.shadowColor = V('--acc'); x.shadowBlur = +V('--glow') || 0; x.stroke(); x.shadowBlur = 0;
+  x.fillStyle = V('--hdl');
+  for (const hd of handles(sh, g)) if (hd) { x.beginPath(); x.moveTo(hd[0], hd[1] - 5); x.lineTo(hd[0] + 5, hd[1]); x.lineTo(hd[0], hd[1] + 5); x.lineTo(hd[0] - 5, hd[1]); x.fill(); }
+  for (const p of sh.points) { x.beginPath(); x.arc(g.X(p[0]), g.Y(p[1]), 4.5, 0, 7); x.fillStyle = V('--pt'); x.fill(); x.strokeStyle = V('--acc'); x.lineWidth = 2; x.stroke(); }
+  if (pos != null) { x.strokeStyle = V('--acc2'); x.lineWidth = 1.5; x.beginPath(); x.moveTo(g.X(pos), g.Y(g.m)); x.lineTo(g.X(pos), g.Y(-g.m)); x.stroke();
+    x.beginPath(); x.arc(g.X(pos), g.Y(evalShape(sh, pos)), 4, 0, 7); x.fillStyle = V('--acc2'); x.fill(); }
+}
+const handles = (sh, g) => sh.tension.map((_, i) => { const [t0] = sh.points[i], [t1] = sh.points[i + 1]; if (t1 - t0 < .02) return null; const tm = (t0 + t1) / 2; return [g.X(tm), g.Y(evalShape(sh, tm))]; });
+
+// ================= interaction =================
+function openPop(t, el) {
+  const fr = F.getBoundingClientRect(), r = el.getBoundingClientRect(), d = t === 'global' ? S.layout.globalDuration : blk().duration;
+  let y = r.bottom - fr.top + 4; if (y + 250 > 560) y = r.top - fr.top - 254;
+  S.pop = { t, tab: 'ms' in d ? 'ms' : d.bars ? 'bars' : 'note', x: clamp(r.left - fr.left, 8, 900 - 270), y };
+}
+function setDur(d, close = true) { snap(); if (S.pop.t === 'global') S.layout.globalDuration = d; else blk().duration = d; if (close) S.pop = null; render(); }
+function act(a, el) {
+  const b = blk();
+  switch (a) {
+    case 'tg': S.p[el.dataset.tg] = !S.p[el.dataset.tg]; break;
+    case 'undo': return undoRedo(H.u, H.r);
+    case 'redo': return undoRedo(H.r, H.u);
+    case 'menu': S.menu = !S.menu; S.pop = null; break;
+    case 'mi': S.menu = false; toast('mock: ' + el.dataset.m); break;
+    case 'dur': if (S.pop?.t === el.dataset.t) S.pop = null; else openPop(el.dataset.t, el); S.menu = false; break;
+    case 'ptab': S.pop.tab = el.dataset.tab; break;
+    case 'dset': return setDur(JSON.parse(el.dataset.d));
+    case 'learn': S.learn = S.learn === S.sel ? null : S.sel; break;
+    case 'useGlobal': snap(); if (b.duration) delete b.duration; else b.duration = clone(S.layout.globalDuration); break;
+    case 'shape': snap(); b.shape = el.dataset.id; gcShapes(); break;
+    case 'fac': snap(); b.shape = copyFactory(el.dataset.name); gcShapes(); break;
+    case 'unique': { snap(); const s = shape(b.shape), id = uid(); S.layout.shapes.push({ ...clone(s), id, name: s.name + ' ′' }); b.shape = id; break; }
+    case 'key': {
+      const n = +el.dataset.n, src = S.learn != null && binding(S.learn);
+      if (src) { if (n !== S.learn) { snap(); const rep = binding(n); S.layout.bindings = S.layout.bindings.filter(x => x !== rep); src.note = n; S.sel = n; gcShapes(); toast(`Learned ${noteName(n)}${rep ? ' (replaced its Block)' : ''}`); } S.learn = null; }
+      else if (binding(n)) S.sel = n;
+      else { snap(); S.layout.bindings.push({ note: n, block: { shape: copyFactory('instant'), amount: 2 } }); S.sel = n; }
+      break;
+    }
+  }
+  render();
+}
+F.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]');
+  if (e.target.closest('[data-keep]') || (a && (a.dataset.act === 'dur' || a.dataset.act === 'menu'))) return a && act(a.dataset.act, a);
+  const wasOpen = S.pop || S.menu; S.pop = null; S.menu = false;
+  if (a) act(a.dataset.act, a); else if (wasOpen) render();
+});
+F.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.sel) { S.p[t.dataset.sel] = +t.value; toast(`${t.dataset.sel === 'engine' ? 'Engine' : 'MIDI'}: ${t.selectedOptions[0].text}`); render(); }
+  else if ('ms' in t.dataset) setDur({ ms: clamp(Math.round(+t.value) || 10, 1, 10000) }, false);
+});
+F.addEventListener('input', e => { if ('ms' in e.target.dataset) for (const i of F.querySelectorAll('[data-ms]')) if (i !== e.target) i.value = e.target.value; });
+F.addEventListener('pointerdown', e => {
+  const k = e.target.closest('.knob'); if (k) return knobDown(e, k);
+  if (e.target.matches('canvas.curve')) curveDown(e);
+});
+F.addEventListener('dblclick', e => {
+  const k = e.target.closest('.knob');
+  if (k) { const d = KN[k.dataset.k]; if (d.lay) snap(); d.set(d.def); render(); return; }
+  if (!e.target.matches('canvas.curve')) return;
+  const b = blk(), sh = shape(b.shape), g = geo(b), r = e.target.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const i = sh.points.findIndex(p => Math.hypot(g.X(p[0]) - x, g.Y(p[1]) - y) < 8);
+  if (i > 0 && i < sh.points.length - 1) { snap(); sh.points.splice(i, 1); sh.tension.splice(i, 1); render(); }
+});
+function drag(el, e, mv, up) {
+  el.setPointerCapture(e.pointerId);
+  const m = ev => mv(ev), u = () => { el.removeEventListener('pointermove', m); el.removeEventListener('pointerup', u); up(); };
+  el.addEventListener('pointermove', m); el.addEventListener('pointerup', u);
+}
+function knobDown(e, el) {
+  const d = KN[el.dataset.k], y0 = e.clientY, v0 = d.get(); let changed = false;
+  drag(el, e, ev => {
+    const v = clamp(Math.round((v0 + (y0 - ev.clientY) * (d.max - d.min) / (ev.shiftKey ? 800 : 200)) / d.step) * d.step, d.min, d.max);
+    if (v === d.get()) return;
+    if (!changed && d.lay) snap(); changed = true; d.set(v); el.innerHTML = knobInner(el.dataset.k); if (d.lay) drawCurve();
+  }, () => { if (changed && d.lay) render(); });
+}
+function curveDown(e) {
+  const b = blk(), sh = shape(b.shape), c = e.target, r = c.getBoundingClientRect(), g = geo(b);
+  const pos = ev => [ev.clientX - r.left, ev.clientY - r.top], [x, y] = pos(e);
+  let hit = sh.points.findIndex(p => Math.hypot(g.X(p[0]) - x, g.Y(p[1]) - y) < 8), hdl = -1, snapped = false;
+  const once = () => { if (!snapped) { snap(); snapped = true; } };
+  if (hit < 0) hdl = handles(sh, g).findIndex(h => h && Math.hypot(h[0] - x, h[1] - y) < 8);
+  if (hit < 0 && hdl < 0) {
+    const t = g.T(x), i = sh.points.findIndex(p => p[0] > t);
+    if (t <= 0 || t >= 1 || i < 1 || sh.points.length >= 64) return;
+    once(); sh.points.splice(i, 0, [t, clamp(g.V(y), -1, 1)]); sh.tension.splice(i - 1, 1, sh.tension[i - 1] || 0, 0); hit = i; drawCurve();
+  }
+  const k0 = hdl >= 0 ? sh.tension[hdl] : 0, dir = hdl >= 0 && g.Y(sh.points[hdl + 1][1]) > g.Y(sh.points[hdl][1]) ? -1 : 1;
+  drag(c, e, ev => {
+    const [x2, y2] = pos(ev); once();
+    if (hit >= 0) { const p = sh.points, n = p.length; p[hit][0] = hit === 0 ? 0 : hit === n - 1 ? 1 : clamp(g.T(x2), p[hit - 1][0], p[hit + 1][0]); p[hit][1] = clamp(g.V(y2), -1, 1); }
+    else sh.tension[hdl] = clamp(k0 + dir * (y2 - y) / 60, -1, 1);
+    drawCurve();
+  }, () => { if (snapped) render(); });
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if ('123'.includes(e.key) && e.key.length === 1) setSkin('abc'['123'.indexOf(e.key)]);
+  else if (e.key === 'Escape') { S.learn = null; S.pop = null; S.menu = false; render(); }
+  else if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undoRedo(H.u, H.r); }
+  else if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); undoRedo(H.r, H.u); }
+});
+
+// ================= fake playback: random bound note, meter follows its Block =================
+let play = null, next = performance.now() + 500, lastV = null;
+function setHeld() { for (const k of F.querySelectorAll('.key.held')) k.classList.remove('held'); if (play) F.querySelector(`.key[data-n="${play.note}"]`)?.classList.add('held'); }
+function tick(now) {
+  if (!play && now > next) {
+    const bs = S.layout.bindings.filter(b => b.note !== S.learn), b = bs[Math.random() * bs.length | 0];
+    if (b) { const d = durMs(b.block.duration || S.layout.globalDuration); play = { note: b.note, t0: now, d, end: now + Math.max(d, 250) + 450 }; setHeld(); }
+  }
+  if (play && now > play.end) { const wasSel = play.note === S.sel; play = null; next = now + 600 + Math.random() * 600; setHeld(); if (wasSel) drawCurve(); }
+  let v = S.p.basePitch + S.p.fine / 100, pos = null;
+  const b = play && binding(play.note);
+  if (b) { pos = Math.min(1, (now - play.t0) / play.d); v += evalShape(shape(b.block.shape), pos) * b.block.amount; }
+  v = clamp(v, -48, 48);
+  if (v !== lastV) {
+    lastV = v; const f = document.getElementById('mfill'), t = v > 0 ? 50 - v / 48 * 50 : 50, bo = v < 0 ? 50 + v / 48 * 50 : 50;
+    if (f) f.style.clipPath = `inset(${t}% 0 ${bo}% 0)`;
+    const mv = document.getElementById('mval'); if (mv) mv.textContent = sgn(v, 1);
+    const hd = document.getElementById('held'); if (hd) hd.textContent = b ? `${noteName(play.note)} ▶ ${sgn(v, 2)} st` : `Base Pitch ${sgn(v, 2)} st`;
+  }
+  if (b && play.note === S.sel) drawCurve(pos);
+  requestAnimationFrame(tick);
+}
+
+// ================= skins =================
+function setSkin(s) {
+  document.body.className = 'skin-' + s;
+  for (const b of document.querySelectorAll('.switcher button')) b.classList.toggle('on', b.dataset.skin === s);
+  try { history.replaceState(null, '', '?skin=' + s); } catch {}
+  render();
+}
+for (const b of document.querySelectorAll('.switcher button')) b.onclick = () => setSkin(b.dataset.skin);
+const q = new URLSearchParams(location.search).get('skin');
+setSkin('abc'.includes(q) && q ? q : 'a');
+document.fonts?.ready.then(() => drawCurve());
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

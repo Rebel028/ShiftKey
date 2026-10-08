@@ -1,7 +1,7 @@
 # Mono engine listen prototype
 
 Type: prototype
-Status: claimed (session 2026-10-08)
+Status: parked (2026-10-08) — user: all engines (mono+poly) sound bad; engine pick/development after UI + controls
 Blocked by: 16
 
 ## Question

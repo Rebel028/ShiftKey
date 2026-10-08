@@ -14,15 +14,18 @@ A working v1 VST3 (no Standalone, decided 2026-10-08) that loads in REAPER on Wi
 - Test host: REAPER (installed, config in `%APPDATA%\REAPER`). Plugin output dir: `C:\Program Files\Common Files\VST3`.
 - Ponytail + caveman modes active for this effort: shortest working diff, terse prose.
 - Build: `cmd.exe /c build.bat [Release|Debug]` (UI first: `cmd.exe /c "cd /d D:\repos\llm\vst\ui && npm run build"`). VST3 lands in `%LOCALAPPDATA%\Programs\Common\VST3`. Validate: `D:\SDKs\pluginval\pluginval.exe --strictness-level 10 --skip-gui-tests --validate <vst3>`.
+- **Execution carried into this map (user, 2026-10-08):** build tickets 20–23 are executed here by Opus subagents; engine pick/development deferred until UI + controls exist.
 - Research findings live in `.scratch/midi-pitch-blocks/research/<slug>.md` (no git branches; local tracker).
 
 ## Next session (updated 2026-10-08)
 
-Done: 09–15. Done 16, 17. Next: 18 mono engine listen prototype (HITL), then slice implementation.
+Done: 09–17. Parked: 18 (engines all sound bad; revisit after UI). Done 19, 20. Running: 21 Block playback. Then 22 UI shell → 23 Block editor.
 UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
 
+- [Plugin core](issues/20-plugin-core.md) — built: VST3 only, params basePitch/fine/mix/formant/engine + project settings midiChannel/mixLaw/dryAlign/quality, Layout JSON sanitise + native undo (200), presets/import/export, bridge `"sk"` event, focus release; `pitch` param renamed `basePitch`.
+- [Visual style prototype](issues/19-visual-style-prototype.md) — keep all three skins (Hardware / Flat / Neon) behind a per-user Theme setting, default Hardware.
 - [Mono pitch-tracking engine: candidates](issues/16-mono-engine-research.md) — no drop-in lib; prototype fat1 Retuner (patched for range) + Lent PSOLA w/ Helmholtz tracker; mono engines go in the same `engine` dropdown, no mono/poly switch.
 - [WebView keyboard focus](issues/17-webview-keyboard-focus.md) — after each click/change JS calls native `releaseFocus` → peer `grabFocus()`, keys reach REAPER; skips text fields/open selects; ~12 lines.
 - [v1 scope triage (2026-10-08)] — v1 adds mono engine + mono/poly switch and manual Normal/High Quality (High halves Signalsmith interval, both SS modes, RB ignores, project state, prepareToPlay only); no Standalone; tests = pluginval 10 + one offline console check (Block curve eval, Note Stack, Duration→samples); velocity/current-pitch start/release ramp/CC-bend/lookahead/per-Block Mix moved out of scope.
@@ -59,8 +62,7 @@ UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Not yet specified
 
-- Implementation slicing: v1 build tickets (Block clock + Note Stack, Layout state, bridge/UI, Mix/Quality, mono engine).
-- Mix settings toggles visual design/placement (user: "should look cool").
+- Engine pick / own engine development (after UI; ticket 18 parked).
 
 ## Out of scope
 

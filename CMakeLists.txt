@@ -35,7 +35,7 @@ juce_add_plugin(ShiftKey
     PLUGIN_MANUFACTURER_CODE Llmv
     PLUGIN_CODE Shky
     PRODUCT_NAME "ShiftKey"
-    FORMATS VST3 Standalone
+    FORMATS VST3
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -57,7 +57,6 @@ target_compile_definitions(ShiftKey PRIVATE
     JUCE_WEB_BROWSER=1
     JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
     JUCE_USE_CURL=0
-    JUCE_ASIO=1
     JUCE_VST3_CAN_REPLACE_VST2=0
     SK_DEV_SERVER=$<IF:$<CONFIG:Debug>,1,0>)
 
@@ -78,3 +77,9 @@ target_link_libraries(ShiftKey
 # Offline engine step-response harness (ticket 15)
 add_executable(pitch_offset tools/pitch_offset.cpp)
 target_link_libraries(pitch_offset PRIVATE signalsmith-stretch rubberband mono-engines)
+
+# Offline Layout JSON validation/clamping check (ticket 20)
+juce_add_console_app(layout_check)
+target_sources(layout_check PRIVATE tools/layout_check.cpp)
+target_compile_definitions(layout_check PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(layout_check PRIVATE juce::juce_core)

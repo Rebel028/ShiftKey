@@ -19,6 +19,7 @@ struct PitchShifter
     virtual void setFormant (bool preserve) = 0;
     virtual void process (const float* const* in, float* const* out, int n) = 0;
     virtual int latencySamples() const = 0;
+    virtual void setHighQuality (bool) {}   // takes effect on next prepare(); only Signalsmith uses it
 };
 
 class StretchShifter final : public PitchShifter
@@ -29,14 +30,17 @@ public:
     void prepare (double sampleRate) override
     {
         sr = (float) sampleRate;
-        if (lowLatency) st.configure (2, (int) (sr * 0.04f), (int) (sr * 0.01f)); // ~40 ms, quality cost
-        else            st.presetDefault (2, sr);                                  // 120 ms
+        // High quality halves the interval (8x overlap): same block/latency, finer pitch timing, ~2x CPU.
+        const int div = highQuality ? 2 : 1;
+        if (lowLatency) st.configure (2, (int) (sr * 0.04f), (int) (sr * 0.01f) / div); // ~40 ms, quality cost
+        else            st.configure (2, (int) (sr * 0.12), (int) (sr * 0.03) / div);   // 120 ms, same math as presetDefault
         st.setFormantBase (110.0f / sr); // rough guitar fundamental
         reset();
     }
     void reset() override { st.reset(); apply(); }
     void setShiftSemitones (float s) override { semis = s; apply(); }
     void setFormant (bool on) override { formant = on; apply(); }
+    void setHighQuality (bool on) override { highQuality = on; }
     void process (const float* const* in, float* const* out, int n) override { st.process (in, n, out, n); }
     int latencySamples() const override { return st.inputLatency() + st.outputLatency(); }
 
@@ -47,7 +51,7 @@ private:
         st.setFormantFactor (1.0f, formant);
     }
     signalsmith::stretch::SignalsmithStretch<float> st;
-    bool lowLatency, formant = false;
+    bool lowLatency, formant = false, highQuality = false;
     float semis = 0, sr = 48000;
 };
 
