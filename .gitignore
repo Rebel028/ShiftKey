@@ -3,3 +3,6 @@ ui/node_modules/
 ui/dist/
 *.user
 **/.idea/
+.claude/
+.codex/
+.agents/
