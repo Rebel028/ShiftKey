@@ -1,16 +1,18 @@
 import "./style.css";
 import { on, send, fn } from "./bridge.js";
-import { clamp, clone, esc, noteName, isBlack, sgn, thumb, DGRID, fmtDur, sameDur } from "./util.js";
+import { clamp, clone, esc, noteName, isBlack, sgn, thumb, knobInner, DGRID, fmtDur, sameDur } from "./util.js";
+import { AMT, AMT_RANGE, block, edHtml, drawCurve, curveDown, curveDbl, chromHtml, chromatic, importShape, gcShapes, freeId } from "./blockEditor.js";
 
-// UI shell (ticket 22): top bar, piano strip, pitch meter, popovers. Block editor (ticket 23) replaces renderEd().
+// UI shell (ticket 22): top bar, piano strip, pitch meter, popovers. Block editor: blockEditor.js (ticket 23).
 const $ = (id) => document.getElementById(id);
 const S = {
   p: {}, info: {}, layout: { globalDuration: { num: 1, den: 8 }, shapes: [], bindings: [] }, library: { layouts: [], factoryShapes: [] },
-  learn: -1, canUndo: false, canRedo: false, sel: null, held: new Set(), dragging: null, pop: null, settings: {},
+  learn: -1, canUndo: false, canRedo: false, sel: null, held: new Set(), dragging: null, pop: null, settings: {}, play: null,
 };
 const LO = 36, HI = 83; // piano: C2..B5
 const binding = (n) => S.layout.bindings.find((b) => b.note === n);
 const shapeOf = (id) => S.layout.shapes.find((s) => s.id === id);
+const semiView = () => S.settings.yAxis !== "norm"; // Block editor Y axis: Semitones (default) | Normalized, per-user setting
 
 // ---------- params ----------
 const KN = {
@@ -30,28 +32,9 @@ function setParam(id, value, gesture = true) {
 }
 
 function showParam(id) {
-  if (KN[id]) $("k-" + id).innerHTML = knobInner(id);
+  if (KN[id]) $("k-" + id).innerHTML = knobInner(KN[id], S.p[id], S.info[id]);
   else if (TG[id]) $("t-" + id).classList.toggle("on", S.p[id] > 0.5);
   else if (SEL.includes(id)) $(id).value = S.p[id];
-}
-
-const P = (a, r) => [30 + r * Math.sin((a * Math.PI) / 180), 30 - r * Math.cos((a * Math.PI) / 180)];
-const arc = (a0, a1, r) => {
-  if (a1 - a0 < 0.5) return "";
-  const [x0, y0] = P(a0, r), [x1, y1] = P(a1, r);
-  return `M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`;
-};
-function knobInner(id) {
-  const d = KN[id], { min, max } = S.info[id], v = S.p[id], a = -135 + (270 * (v - min)) / (max - min), a0 = d.bi ? 0 : -135;
-  let ticks = "";
-  for (let i = 0; i <= 10; i++) {
-    const t = -135 + 27 * i, [x0, y0] = P(t, 27.5), [x1, y1] = P(t, i % 5 ? 29.5 : 31);
-    ticks += `<line class="k-tick" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"/>`;
-  }
-  const [px0, py0] = P(a, 5), [px1, py1] = P(a, 15);
-  return `<svg viewBox="0 0 60 60">${ticks}<path class="k-track" d="${arc(-135, 135, 24)}"/><path class="k-arc" d="${arc(Math.min(a0, a), Math.max(a0, a), 24)}"/>`
-    + `<circle class="k-skirt" cx="30" cy="30" r="19.5"/><circle class="k-cap" cx="30" cy="30" r="15"/><line class="k-ptr" x1="${px0}" y1="${py0}" x2="${px1}" y2="${py1}"/></svg>`
-    + `<div class="k-val">${d.f(v)}</div><div class="k-lbl">${d.l}</div>`;
 }
 
 function buildTopBar() {
@@ -67,58 +50,73 @@ function buildTopBar() {
   }
 }
 
-// Knob: vertical drag (200 px = full range, Shift = 4x finer + fine step), double-click = default; one gesture per drag.
-$("knobs").addEventListener("pointerdown", (e) => {
+// Knob: vertical drag (200 px = full range, Shift = 4x finer + fine step), double-click = default.
+// Params: one gesture per drag. Block Amount: preview while dragging, one layout.update on release.
+document.addEventListener("pointerdown", (e) => {
+  if (e.target.matches("canvas.curve")) return curveDown(e, S, semiView(), commitCurve);
   const el = e.target.closest(".knob");
   if (!el) return;
-  const id = el.dataset.k, d = KN[id], { min, max } = S.info[id];
-  let acc = S.p[id], y = e.clientY;
-  S.dragging = id;
+  const id = el.dataset.k, amt = id === "amount", d = amt ? AMT : KN[id], rng = amt ? AMT_RANGE : S.info[id], blk = amt && block(S);
+  let acc = amt ? blk.amount : S.p[id], y = e.clientY, changed = false;
   el.setPointerCapture(e.pointerId);
-  send("param.gesture", { id, begin: true });
-  const move = (ev) => {
-    acc = clamp(acc + ((y - ev.clientY) * (max - min)) / (ev.shiftKey ? 800 : 200), min, max);
+  if (!amt) {
+    S.dragging = id;
+    send("param.gesture", { id, begin: true });
+  }
+  const ac = new AbortController(), o = { signal: ac.signal };
+  el.addEventListener("pointermove", (ev) => {
+    acc = clamp(acc + ((y - ev.clientY) * (rng.max - rng.min)) / (ev.shiftKey ? 800 : 200), rng.min, rng.max);
     y = ev.clientY;
     const step = ev.shiftKey && d.fineStep ? d.fineStep : d.step;
-    const v = +clamp(Math.round(acc / step) * step, min, max).toFixed(3);
-    if (v !== S.p[id]) setParam(id, v, false);
-  };
+    const v = +clamp(Math.round(acc / step) * step, rng.min, rng.max).toFixed(3);
+    if (!amt) return v !== S.p[id] && setParam(id, v, false);
+    if (v === blk.amount) return;
+    blk.amount = v;
+    changed = true;
+    el.innerHTML = knobInner(AMT, v, AMT_RANGE);
+    drawCurve(S, semiView());
+    renderPiano();
+  }, o);
   const up = () => {
-    el.removeEventListener("pointermove", move);
-    el.removeEventListener("pointerup", up);
-    el.removeEventListener("pointercancel", up);
+    ac.abort();
+    if (amt) return changed && commit("amount");
     send("param.gesture", { id, begin: false });
     S.dragging = null;
   };
-  el.addEventListener("pointermove", move);
-  el.addEventListener("pointerup", up);
-  el.addEventListener("pointercancel", up);
+  el.addEventListener("pointerup", up, o);
+  el.addEventListener("pointercancel", up, o);
 });
-$("knobs").addEventListener("dblclick", (e) => {
+document.addEventListener("dblclick", (e) => {
+  if (e.target.matches("canvas.curve")) return curveDbl(e, S, semiView(), commitCurve);
   const el = e.target.closest(".knob");
-  if (el) setParam(el.dataset.k, S.info[el.dataset.k].default);
+  if (el?.dataset.k === "amount") editLayout("amount", () => (block(S).amount = 2));
+  else if (el) setParam(el.dataset.k, S.info[el.dataset.k].default);
 });
 for (const id of SEL) $(id).addEventListener("change", (e) => setParam(id, Number(e.target.value)));
 
 // ---------- Layout ----------
-function editLayout(reason, change) {
-  const l = clone(S.layout);
-  change(l);
-  S.layout = l;
-  send("layout.update", { reason, layout: l });
+// S.layout is edited in place, then sent whole; native owns undo (one entry per layout.update).
+function commit(reason) {
+  send("layout.update", { reason, layout: S.layout });
   renderLayout();
 }
-const uniqueId = (l, base) => {
-  let id = base;
-  for (let i = 2; l.shapes.some((s) => s.id === id); i++) id = base + "-" + i;
-  return id;
+const commitCurve = (reason) => { // canvas edits: keep the canvas element (double-click needs it), redraw only
+  send("layout.update", { reason, layout: S.layout });
+  renderPiano();
+  $("ed").querySelector(".pc").textContent = shapeOf(block(S).shape).points.length + "/64";
+  drawCurve(S, semiView());
 };
+function editLayout(reason, change) {
+  change(S.layout);
+  commit(reason);
+}
 const INSTANT = { id: "instant", name: "Instant", points: [[0, 1], [1, 1]], tension: [0] };
-const addBlock = (note) => editLayout("add", (l) => {
-  const f = S.library.factoryShapes.find((s) => s.id === "instant") || INSTANT;
-  const id = uniqueId(l, f.id);
-  l.shapes.push({ ...clone(f), id });
-  l.bindings.push({ note, block: { shape: id, amount: 2 } }); // new Block defaults (ticket 13)
+const addBlock = (note) => editLayout("add", (l) => { // new Block defaults (ticket 13): Instant (reused if in Layout), +2
+  l.bindings.push({ note, block: { shape: importShape(l, S.library.factoryShapes.find((s) => s.id === "instant") || INSTANT), amount: 2 } });
+});
+const setShape = (src) => editLayout("shape", (l) => {
+  block(S).shape = typeof src === "string" ? src : importShape(l, src);
+  gcShapes(l);
 });
 
 function renderBar() {
@@ -139,24 +137,16 @@ function renderPiano() {
     if (!bl) wi++;
     const cls = ["key", bl ? "b" : "w", b && "bound", n === S.sel && "sel", S.held.has(n) && "held", S.learn === n && "learn"].filter(Boolean).join(" ");
     o += `<div class="${cls}" data-act="key" data-n="${n}" style="left:${left}px;width:${w}px" title="${noteName(n)}${sh ? " · " + esc(sh.name) : ""}">`
-      + (sh ? thumb(sh, b.block.amount, Math.max(4, Math.floor(w - (bl ? 5 : 8))), bl ? 9 : 12) + `<span class="kamt">${sgn(b.block.amount)}</span>` : "")
+      + (sh ? thumb(sh, semiView() ? b.block.amount : 1, Math.max(4, Math.floor(w - (bl ? 5 : 8))), bl ? 9 : 12) + `<span class="kamt">${sgn(b.block.amount)}</span>` : "")
       + (!bl && n % 12 === 0 ? `<span class="kname">${noteName(n)}</span>` : "") + "</div>";
   }
   el.innerHTML = o;
 }
 const lightKey = (n) => document.querySelector(`.key[data-n="${n}"]`)?.classList.toggle("held", S.held.has(n));
 
-// ponytail: Block summary placeholder; ticket 23 puts the Block editor here.
 function renderEd() {
-  const n = S.sel, b = n != null && binding(n), sh = b && shapeOf(b.block.shape), ed = $("ed");
-  if (n == null) return (ed.innerHTML = "Click a key to select it");
-  if (!b) return (ed.innerHTML = `<div class="blk-note">${noteName(n)}<small>note ${n}</small></div><div>No Block on this key</div><button class="btn" data-act="add">Add Block</button>`);
-  const armed = S.learn === n;
-  ed.innerHTML = `<div class="row"><div class="blk-note">${noteName(n)}<small>note ${n}</small></div>`
-    + `<button class="btn${armed ? " armed" : ""}" data-act="learn">${armed ? "Learning… play a note" : "Learn"}</button></div>`
-    + (sh ? thumb(sh, b.block.amount, 200, 60) : "")
-    + `<div class="row"><span>Shape <b>${esc(sh?.name ?? "?")}</b></span><span>Amount <b>${sgn(b.block.amount)} st</b></span>`
-    + `<span>Duration <b>${b.block.duration ? fmtDur(b.block.duration) : "global (" + fmtDur(S.layout.globalDuration) + ")"}</b></span></div>`;
+  $("ed").innerHTML = edHtml(S, semiView());
+  drawCurve(S, semiView());
 }
 
 function renderStatus() {
@@ -179,7 +169,7 @@ function renderPop() {
   if (!p) return (el.innerHTML = "");
   let body = "";
   if (p.kind === "dur") {
-    const cur = S.layout.globalDuration, cell = (lbl, d) => `<button class="btn${sameDur(d, cur) ? " on" : ""}" data-act="dset" data-d='${JSON.stringify(d)}'>${lbl}</button>`;
+    const cur = durOf(p.t), cell = (lbl, d) => `<button class="btn${sameDur(d, cur) ? " on" : ""}" data-act="dset" data-d='${JSON.stringify(d)}'>${lbl}</button>`;
     if (p.tab === "note") {
       body = `<div class="dgrid"><span></span><span>straight</span><span>dotted</span><span>triplet</span>`;
       for (let i = 0; i < DGRID.length; i += 3) body += `<span>${DGRID[i][0]}</span>` + DGRID.slice(i, i + 3).map((g) => cell(g[0], { num: g[1], den: g[2] })).join("");
@@ -191,23 +181,29 @@ function renderPop() {
         + `<input type="number" min="1" max="10000" value="${ms}" data-ms class="btn" style="width:64px;cursor:text"> ms</div>`;
     }
     body = `<div class="ptabs">${[["note", "Note"], ["bars", "Bars"], ["ms", "ms"]].map(([k, l]) => `<button class="btn${p.tab === k ? " on" : ""}" data-act="ptab" data-tab="${k}">${l}</button>`).join("")}`
-      + `<span class="sp"></span><span class="lbl" style="align-self:center">Global Duration</span></div>` + body;
+      + `<span class="sp"></span><span class="lbl" style="align-self:center">${p.t === "block" ? "Block" : "Global"} Duration</span></div>` + body;
   } else if (p.kind === "menu") {
     const presets = S.library.layouts.map((n) => `<button class="btn" data-act="preset" data-name="${esc(n)}">${esc(n)}</button>`).join("") || `<button class="btn" disabled>(none saved)</button>`;
-    body = `<span class="lbl">Presets</span>${presets}<hr><button class="btn" data-act="import">Import Layout…</button><button class="btn" data-act="export">Export Layout…</button>`
-      + `<hr><button class="btn" disabled title="ticket 23">Chromatic generator…</button>`;
+    body = `<span class="lbl">Name</span><input class="nm" data-lname value="${esc(S.layout.name ?? "")}" maxlength="60" spellcheck="false">`
+      + `<span class="lbl">Presets</span>${presets}<hr><button class="btn" data-act="import">Import Layout…</button><button class="btn" data-act="export">Export Layout…</button>`
+      + `<hr><button class="btn" data-act="chrom">Chromatic generator…</button>`;
+  } else if (p.kind === "chrom") {
+    body = chromHtml(S);
   } else {
     body = `<span class="lbl">Theme</span>` + Object.entries(THEMES).map(([k, l]) => `<button class="btn${S.settings.theme === k ? " on" : ""}" data-act="theme" data-t="${k}">${l}</button>`).join("");
   }
-  el.innerHTML = `<div class="pop${p.kind === "dur" ? "" : " menu"}" style="left:${p.x}px;top:${p.y}px">${body}</div>`;
+  el.innerHTML = `<div class="pop${p.kind === "dur" ? "" : p.kind === "chrom" ? " dlg" : " menu"}" style="left:${p.x}px;top:${p.y}px">${body}</div>`;
 }
+const durOf = (t) => (t === "block" && block(S)?.duration) || S.layout.globalDuration;
 function openPop(kind, anchor) {
-  if (S.pop?.kind === kind) return (S.pop = null);
-  const r = anchor.getBoundingClientRect(), w = kind === "dur" ? 270 : 200;
-  const d = S.layout.globalDuration;
-  S.pop = { kind, tab: d.ms != null ? "ms" : d.bars ? "bars" : "note", x: clamp(r.left, 8, innerWidth - w - 8), y: r.bottom + 4 };
+  const t = anchor.dataset.t || "global";
+  if (S.pop?.kind === kind && S.pop.t === t) return (S.pop = null);
+  const r = anchor.getBoundingClientRect(), w = kind === "dur" ? 270 : 200, d = durOf(t);
+  S.pop = { kind, t, tab: d.ms != null ? "ms" : d.bars ? "bars" : "note", x: clamp(r.left, 8, innerWidth - w - 8), y: r.bottom + 260 > innerHeight ? Math.max(8, r.top - 264) : r.bottom + 4 };
 }
-const setGlobalDuration = (d) => editLayout("globalDuration", (l) => (l.globalDuration = d));
+const setDur = (d, t = S.pop?.t) => t === "block"
+  ? editLayout("duration", () => (block(S).duration = d))
+  : editLayout("globalDuration", (l) => (l.globalDuration = d));
 
 // ---------- theme (per-user setting, native settings.json) ----------
 const THEMES = { hardware: "Hardware", flat: "Flat", neon: "Neon" };
@@ -219,6 +215,8 @@ applyTheme("hardware");
 fn("getSettings")().then((s) => {
   if (s && typeof s === "object") S.settings = s;
   applyTheme(S.settings.theme);
+  renderPiano();
+  renderEd();
 });
 
 // ---------- actions ----------
@@ -236,13 +234,52 @@ function act(a, el) {
     case "redo": return send("layout.redo");
     case "dur": case "menu": case "gear": openPop(a, el); break;
     case "ptab": S.pop.tab = el.dataset.tab; break;
-    case "dset": S.pop = null; setGlobalDuration(JSON.parse(el.dataset.d)); break;
+    case "dset": { const t = S.pop.t; S.pop = null; setDur(JSON.parse(el.dataset.d), t); break; }
     case "preset": S.pop = null; send("layout.loadPreset", { name: el.dataset.name }); break;
     case "import": S.pop = null; send("layout.import"); break;
     case "export": S.pop = null; send("layout.export", { name: S.layout.name }); break;
     case "theme": applyTheme(el.dataset.t); fn("setSettings")(S.settings); break;
     case "key": S.sel = +el.dataset.n; renderPiano(); renderEd(); return;
     case "add": return addBlock(S.sel);
+    case "chrom": S.pop = { kind: "chrom", x: Math.max(8, innerWidth / 2 - 160), y: 70 }; break;
+    case "pclose": S.pop = null; break;
+    case "chromGo": {
+      const v = (id) => $(id).value, sv = v("c-shape"), dur = v("c-dur") ? JSON.parse(v("c-dur")) : null;
+      let n = 0;
+      S.pop = null;
+      editLayout("chromatic", (l) => {
+        const shape = sv.startsWith("f:") ? importShape(l, S.library.factoryShapes[+sv.slice(2)]) : sv.slice(2);
+        n = chromatic(l, { ref: +v("c-ref"), lo: +v("c-lo"), hi: +v("c-hi"), shape, duration: dur });
+      });
+      toast(`Chromatic: ${n} Blocks written`);
+      break;
+    }
+    case "del":
+      if (S.learn === S.sel) send("learn.cancel");
+      return editLayout("delete", (l) => {
+        l.bindings = l.bindings.filter((b) => b.note !== S.sel);
+        gcShapes(l);
+      });
+    case "shape": return setShape(el.dataset.i);
+    case "fshape": return setShape(S.library.factoryShapes[+el.dataset.i]);
+    case "ushape": return setShape(S.library.shapes[+el.dataset.i]);
+    case "unique": return editLayout("makeUnique", (l) => {
+      const b = block(S), sh = shapeOf(b.shape), id = freeId(l, sh.id);
+      l.shapes.push({ ...clone(sh), id, name: sh.name + " ′" });
+      b.shape = id;
+    });
+    case "saveShape": return send("shape.export", { shape: shapeOf(block(S).shape) });
+    case "importShape": return send("shape.import");
+    case "useGlobal": return editLayout("duration", () => {
+      const b = block(S);
+      if (b.duration) delete b.duration;
+      else b.duration = clone(S.layout.globalDuration);
+    });
+    case "ytog":
+      S.settings.yAxis = semiView() ? "norm" : "semis";
+      fn("setSettings")(S.settings);
+      renderPiano();
+      return renderEd();
     case "learn": // only bound keys can arm (native ignores unbound too)
       if (S.learn === S.sel) send("learn.cancel");
       else if (binding(S.sel)) send("learn.arm", { block: S.sel });
@@ -259,12 +296,18 @@ document.addEventListener("click", (e) => {
   if (a && !a.disabled) act(a.dataset.act, a);
 });
 document.addEventListener("change", (e) => {
-  if ("ms" in e.target.dataset) setGlobalDuration({ ms: clamp(Math.round(+e.target.value) || 10, 1, 10000) });
+  const ds = e.target.dataset;
+  if ("ms" in ds) setDur({ ms: clamp(Math.round(+e.target.value) || 10, 1, 10000) });
+  else if ("shname" in ds) editLayout("renameShape", () => (shapeOf(block(S).shape).name = e.target.value.trim() || "Shape"));
+  else if ("lname" in ds) editLayout("rename", (l) => (l.name = e.target.value.trim() || "Init"));
 });
 document.addEventListener("input", (e) => {
   if ("ms" in e.target.dataset) for (const i of document.querySelectorAll("[data-ms]")) if (i !== e.target) i.value = e.target.value;
 });
-addEventListener("resize", renderPiano);
+addEventListener("resize", () => {
+  renderPiano();
+  drawCurve(S, semiView());
+});
 
 // ---------- native -> UI ----------
 on["state.full"] = (m) => {
@@ -291,6 +334,7 @@ on["layout.history"] = (m) => {
 on.library = (m) => {
   S.library = m;
   if (S.pop?.kind === "menu") renderPop();
+  renderEd();
 };
 on["learn.state"] = ({ block }) => {
   S.learn = block;
@@ -316,7 +360,10 @@ on["midi.allNotesOff"] = () => {
 // Pitch meter ±48 st.
 $("mtrack").insertAdjacentHTML("beforeend", [48, 36, 24, 12, 0, -12, -24, -36, -48]
   .map((st) => `<span class="m-tick" style="top:${(1 - st / 48) * 50}%">${st > 0 ? "+" + st : st}</span>`).join(""));
-on.pitch = ({ semis, block }) => {
+on.pitch = ({ semis, block, pos }) => {
+  const was = S.play?.block === S.sel;
+  S.play = block >= 0 ? { block, pos } : null;
+  if (was || block === S.sel) drawCurve(S, semiView());
   const v = clamp(semis, -48, 48), top = v > 0 ? 50 - (v / 48) * 50 : 50, bot = v < 0 ? 50 + (v / 48) * 50 : 50;
   $("mfill").style.clipPath = `inset(${top}% 0 ${bot}% 0)`;
   $("mval").textContent = sgn(semis, 1);

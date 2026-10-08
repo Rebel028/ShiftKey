@@ -19,11 +19,12 @@ A working v1 VST3 (no Standalone, decided 2026-10-08) that loads in REAPER on Wi
 
 ## Next session (updated 2026-10-08)
 
-Done: 09–17. Parked: 18 (engines all sound bad; revisit after UI). Done 19–22. Running: 23 Block editor. HITL REAPER checklists pending in 20, 21, 22.
+Done: 09–17. Parked: 18 (engines all sound bad; revisit after UI). Done 19–23 (all build tickets). Pending: user HITL REAPER pass over checklists in 20–23; then engine pick/development (18 parked).
 UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
 
+- [UI part 2: Block editor, Shape picker, Layout menu](issues/23-ui-block-editor.md) — built: `ui/src/blockEditor.js`, curve editing + tension, Shape dedupe/cleanup, Chromatic generator; unbound key shows explicit "+ New Block" button.
 - [UI part 1: top bar, piano strip, pitch meter](issues/22-ui-shell.md) — built: themes hardware/flat/neon via body class, settings.json `{theme}`, 900×560 resizable, Global Duration popover, Layout menu (Chromatic stub), temporary Add Block button; overrun + stale-feed fixes.
 - [Block playback](issues/21-block-playback.md) — built: `src/Playback.h` (no JUCE), per-note snapshot swapped lock-free, MIDI events delayed by per-engine clock delay, Learn rebinds on message thread (undoable), Mix aligned dry; checks in `layout_check`.
 - [Plugin core](issues/20-plugin-core.md) — built: VST3 only, params basePitch/fine/mix/formant/engine + project settings midiChannel/mixLaw/dryAlign/quality, Layout JSON sanitise + native undo (200), presets/import/export, bridge `"sk"` event, focus release; `pitch` param renamed `basePitch`.

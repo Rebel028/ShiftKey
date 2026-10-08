@@ -14,6 +14,7 @@ if (native) window.__JUCE__.backend.addEventListener("sk", dispatch);
 export const fn = (name) => (native ? Juce.getNativeFunction(name) : async () => (name === "getSettings" ? {} : undefined));
 
 // ponytail: browser-only mock (npm run dev without the plugin) so the page renders; just enough to click around.
+if (!native) window.skDispatch = dispatch; // headless tests inject native messages (pitch, learn...)
 function mock(type, msg) {
   const reply = (m) => setTimeout(() => dispatch(m));
   if (type === "ui.ready") {
@@ -32,7 +33,11 @@ function mock(type, msg) {
         shapes: [{ id: "linear", name: "Linear", points: [[0, 0], [1, 1]], tension: [0] }, { id: "up-down", name: "Up-down", points: [[0, 0], [0.5, 1], [1, 0]], tension: [0, 0] }],
         bindings: [{ note: 48, block: { shape: "linear", amount: 12 } }, { note: 52, block: { shape: "up-down", amount: -5, duration: { ms: 250 } } }] },
       learn: -1, canUndo: false, canRedo: false,
-      library: { layouts: ["Mock preset"], shapes: [], factoryShapes: [] },
+      library: { layouts: ["Mock preset"], shapes: [{ id: "dip", name: "Dip-rise", points: [[0, 0], [0.3, -0.3], [1, 1]], tension: [0.3, -0.2] }], factoryShapes: [
+        { id: "instant", name: "Instant", points: [[0, 1], [1, 1]], tension: [0] }, { id: "linear", name: "Linear", points: [[0, 0], [1, 1]], tension: [0] },
+        { id: "exp", name: "Exp", points: [[0, 0], [1, 1]], tension: [0.5] }, { id: "log", name: "Log", points: [[0, 0], [1, 1]], tension: [-0.5] },
+        { id: "up-down", name: "Up-down", points: [[0, 0], [0.5, 1], [1, 0]], tension: [0, 0] }, { id: "s-curve", name: "S-curve", points: [[0, 0], [0.5, 0.5], [1, 1]], tension: [0.5, -0.5] },
+        { id: "stairs", name: "Stairs", points: [[0, 0.25], [0.25, 0.25], [0.25, 0.5], [0.5, 0.5], [0.5, 0.75], [0.75, 0.75], [0.75, 1], [1, 1]], tension: [0, 0, 0, 0, 0, 0, 0] }] },
     });
   } else if (type === "layout.update") reply({ type: "layout.history", canUndo: true, canRedo: false });
   else if (type === "learn.arm" || type === "learn.cancel") reply({ type: "learn.state", block: type === "learn.arm" ? msg.block : -1 });
