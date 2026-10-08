@@ -1,0 +1,12 @@
+{
+  "name": "juce",
+  "version": "9.0.3",
+  "description": "JUCE CMake API (juce_add_plugin, modules, juceaide). ShiftKey overlay: registry port lags.",
+  "homepage": "https://juce.com",
+  "license": null,
+  "supports": "windows & x64",
+  "dependencies": [
+    { "name": "vcpkg-cmake", "host": true },
+    { "name": "vcpkg-cmake-config", "host": true }
+  ]
+}

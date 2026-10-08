@@ -1,0 +1,7 @@
+{
+  "name": "signalsmith-linear",
+  "version": "0.6.4",
+  "description": "Signalsmith linear algebra / FFT / STFT headers (header-only).",
+  "homepage": "https://github.com/Signalsmith-Audio/linear",
+  "license": "MIT"
+}

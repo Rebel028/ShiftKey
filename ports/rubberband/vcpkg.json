@@ -1,0 +1,11 @@
+{
+  "name": "rubberband",
+  "version": "4.0.0",
+  "description": "Rubber Band Library, single-file static build (built-in FFT/resampler). ShiftKey overlay: registry port is dynamic-only with sleef/libsamplerate.",
+  "homepage": "https://breakfastquay.com/rubberband/",
+  "license": "GPL-2.0-or-later",
+  "dependencies": [
+    { "name": "vcpkg-cmake", "host": true },
+    { "name": "vcpkg-cmake-config", "host": true }
+  ]
+}

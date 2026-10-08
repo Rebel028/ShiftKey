@@ -1,0 +1,8 @@
+{
+  "name": "signalsmith-stretch",
+  "version": "1.4.0",
+  "description": "Signalsmith polyphonic pitch/time stretch (header-only). ShiftKey overlay: registry port is 1.1.0 on signalsmith-dsp.",
+  "homepage": "https://signalsmith-audio.co.uk/code/stretch/",
+  "license": "MIT",
+  "dependencies": ["signalsmith-linear"]
+}

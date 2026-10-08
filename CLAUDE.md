@@ -24,4 +24,4 @@ D:\SDKs\pluginval\pluginval.exe --strictness-level 10 --skip-gui-tests --validat
 
 - Debug config loads the editor from `http://localhost:5173` (`npm run dev` in `ui/`).
 - Commit through Windows git with `-F <msgfile>`; WSL git has no identity.
-- `external/JUCE` shows as dirty from line-ending noise; ignore.
+- Deps via vcpkg manifest (`vcpkg.json`, overlay ports in `ports/`, triplet `x64-windows-static-md`); vcpkg at `D:\SDKs\vcpkg` or `VCPKG_ROOT`. First configure per build dir installs deps into `build\<Config>\vcpkg_installed` (binary-cached after). Bump a dep: version in `ports/<name>/vcpkg.json` + SHA512 in its portfile. fat1/helmholtz stay vendored in `external/` (patched).

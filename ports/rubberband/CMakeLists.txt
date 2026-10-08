@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.24)
+project(rubberband CXX)
+add_library(rubberband STATIC single/RubberBandSingle.cpp)
+target_compile_definitions(rubberband PRIVATE NOMINMAX _USE_MATH_DEFINES)
+target_include_directories(rubberband INTERFACE $<INSTALL_INTERFACE:include>)
+install(TARGETS rubberband EXPORT rubberband-targets ARCHIVE DESTINATION lib)
+install(DIRECTORY rubberband DESTINATION include)
+install(EXPORT rubberband-targets NAMESPACE rubberband:: DESTINATION share/rubberband FILE rubberband-config.cmake)

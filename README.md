@@ -98,12 +98,12 @@ Requirements, as used here:
 - CMake ≥ 3.24 and Ninja (the copy that comes with VS).
 - Node.js, for the UI built with Vite.
 - WebView2 SDK from NuGet in `D:\SDKs\WebView2`. To change that path, set the CMake cache variable `JUCE_WEBVIEW2_PACKAGE_LOCATION`.
-- Git submodules: JUCE 9, signalsmith-stretch, signalsmith-linear, rubberband.
+- [vcpkg](https://github.com/microsoft/vcpkg), cloned and bootstrapped (`bootstrap-vcpkg.bat -disableMetrics`). `build.bat` uses `%VCPKG_ROOT%`, or `D:\SDKs\vcpkg` if that is unset.
+  Dependencies come from `vcpkg.json` (triplet `x64-windows-static-md`): JUCE 9.0.3, rubberband 4.0.0, signalsmith-stretch 1.4.0, signalsmith-linear 0.6.4. All four are overlay ports in `ports/` pinned to those versions. The first configure downloads and builds them into `build\<Config>\vcpkg_installed` (a few minutes, mostly juceaide). Later builds restore them from the vcpkg binary cache.
 
 Setup and build, run from WSL:
 
 ```
-git submodule update --init
 cmd.exe /c "cd /d D:\repos\llm\vst\ui && npm install && npm run build"   # UI bundle first
 cmd.exe /c build.bat Release                                              # or Debug
 ```

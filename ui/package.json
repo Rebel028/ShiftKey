@@ -8,7 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@juce-framework/webview": "file:../external/JUCE/modules/juce_gui_extra/native/typescript/webview-interop"
+    "@juce-framework/webview": "^1.0.0"
   },
   "devDependencies": {
     "vite": "^6.0.0"

@@ -8,6 +8,7 @@ A working v1 VST3 (no Standalone, decided 2026-10-08) that loads in REAPER on Wi
 
 - Domain glossary: `CONTEXT.md` at repo root. Consult `/domain-modeling` when touching the model.
 - Decisions default to `/grilling` via AskUserQuestion, one question at a time, with a recommendation.
+- Deps: vcpkg manifest + overlay ports (ticket 26), no submodules.
 - Stack decided: JUCE 9.0.3 (same minimums as JUCE 8) + WebView2 editor (HTML/JS, Vite), C++17 DSP, CMake + Ninja + MSVC 14.29 (VS2019 Build Tools) driven from WSL via `cmd.exe` + `vcvars64.bat`. Project lives on `D:\repos\llm\vst`.
 - License: GPLv3, personal/open source. All GPL-compatible engines allowed.
 - Engine behind a thin interface; Signalsmith Stretch first, Rubber Band R3 second, A/B by ear in REAPER.
@@ -24,6 +25,7 @@ UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
 
+- [Dependencies via vcpkg manifest](issues/26-vcpkg-deps.md) — submodules removed; JUCE 9.0.3, rubberband 4.0.0, signalsmith-stretch 1.4.0, signalsmith-linear 0.6.4 as overlay ports; `@juce-framework/webview` from npm.
 - [Piano key click plays the note](issues/25-ui-key-audition.md) — built: `MidiKeyboardState` merged into processBlock, bypasses channel filter, same path as host MIDI (Learn, Note Stack, delay); one note at a time.
 - [REAPER pass fixes](issues/24-reaper-pass-fixes.md) — MIDI fine (user's source track muted → sends muted); text inputs keep focus, export renames Layout/Shape to chosen file name; added `midi_check` + `tools/reaper_e2e.py` CLI render test.
 - [UI part 2: Block editor, Shape picker, Layout menu](issues/23-ui-block-editor.md) — built: `ui/src/blockEditor.js`, curve editing + tension, Shape dedupe/cleanup, Chromatic generator; unbound key shows explicit "+ New Block" button.

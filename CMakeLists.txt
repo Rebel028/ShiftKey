@@ -7,18 +7,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # WebView2 SDK (NuGet layout) - must be set before juce_add_plugin
 set(JUCE_WEBVIEW2_PACKAGE_LOCATION "D:/SDKs/WebView2" CACHE PATH "Folder containing Microsoft.Web.WebView2.<ver>/")
 
-add_subdirectory(external/JUCE)
+# Deps from vcpkg manifest (vcpkg.json, overlay ports in ports/)
+find_package(JUCE CONFIG REQUIRED)
+find_package(rubberband CONFIG REQUIRED)
+find_path(SIGNALSMITH_INCLUDE_DIR signalsmith-stretch/signalsmith-stretch.h REQUIRED)
 
 # Pitch-shift engines (see .scratch/midi-pitch-blocks/research/)
 add_library(signalsmith-stretch INTERFACE)
-target_include_directories(signalsmith-stretch SYSTEM INTERFACE
-    external/signalsmith-stretch/include
-    external/signalsmith-linear/include)
+target_include_directories(signalsmith-stretch SYSTEM INTERFACE ${SIGNALSMITH_INCLUDE_DIR})
 target_compile_options(signalsmith-stretch INTERFACE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
-
-add_library(rubberband STATIC external/rubberband/single/RubberBandSingle.cpp)
-target_include_directories(rubberband SYSTEM PUBLIC external/rubberband)
-target_compile_definitions(rubberband PRIVATE NOMINMAX _USE_MATH_DEFINES $<$<CONFIG:Release>:NDEBUG>)
 
 # Mono engines (ticket 18): fat1 Retuner (GPL-2.0+/3.0+), Helmholtz SNAC tracker (BSD-3); see external/*/README.md
 add_library(mono-engines STATIC
@@ -65,7 +62,7 @@ target_link_libraries(ShiftKey
     PRIVATE
         ShiftKeyAssets
         signalsmith-stretch
-        rubberband
+        rubberband::rubberband
         mono-engines
         juce::juce_audio_utils
         juce::juce_audio_processors
@@ -77,7 +74,7 @@ target_link_libraries(ShiftKey
 
 # Offline engine step-response harness (ticket 15)
 add_executable(pitch_offset tools/pitch_offset.cpp)
-target_link_libraries(pitch_offset PRIVATE signalsmith-stretch rubberband mono-engines)
+target_link_libraries(pitch_offset PRIVATE signalsmith-stretch rubberband::rubberband mono-engines)
 
 # Offline Layout JSON validation/clamping check (ticket 20)
 juce_add_console_app(layout_check)
