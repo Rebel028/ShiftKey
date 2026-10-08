@@ -63,3 +63,7 @@ target_link_libraries(ShiftKey
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# Offline engine step-response harness (ticket 15)
+add_executable(pitch_offset tools/pitch_offset.cpp)
+target_link_libraries(pitch_offset PRIVATE signalsmith-stretch rubberband)

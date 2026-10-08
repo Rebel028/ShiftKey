@@ -18,12 +18,14 @@ A working v1 VST3 (+ Standalone with ASIO) that loads in REAPER on Windows, pitc
 
 ## Next session (updated 2026-10-08)
 
-Done: 09, 10, 12, 13. Frontier, in order:
-1. Grill 11 (pitch control signal: control rate, snap smoothing, clamp, Mix latency alignment). Engine default (Signalsmith) may be revisited here.
+Done: 09–15. Frontier empty; next: graduate remaining v1 fog (test strategy, WebView keyboard focus, Standalone details) and slice implementation.
 UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
 
+- [Measure engine pitch-change offset](issues/15-measure-pitch-offset.md) — Block clock delay: SS Default 2880, SS LowLat 960 samples (= inputLatency); RB 0 (below-0 st changes ~49 ms early, accepted); harness `tools/pitch_offset.cpp`.
+- [Pitch control signal](issues/11-pitch-control-signal.md) — MIDI-split + 32-sample sub-chunks; Block clock delayed per engine by measured offset; no smoothing, no clamp (±48); Mix dry latency-aligned, settings: linear/equal-power + alignment on/off; no quality toggle v1.
+- [Control rate and render-quality toggle](issues/14-control-rate-research.md) — engines step per 10–30 ms / 11 ms; pitch lands early by engine input latency; render toggle not worth it.
 - [Musical Duration semantics](issues/10-musical-duration.md) — picker 1/64..1/1 ×S/D/T + 1–4 true bars (`{bars:n}` variant, host time sig); host BPM even when stopped, else Fallback BPM 120 + Fallback meter 4/4 (project state); tempo/meter changes followed live mid-Block; ms 1..10000.
 - [UI mock: editor layout + bridge](issues/13-ui-mock.md) — Keyboard-first: knob top bar, piano strip with Shape thumbnails, Block editor below, pitch meter right; new Block = instant; editor Y axis Semitones default (Normalized toggle), model unchanged; bridge names Blocks by note, sends whole Layout per edit, native owns undo.
 - [MIDI input rules and MIDI Learn UX](issues/12-midi-input-rules.md) — Omni + non-automatable channel param; unbound notes, CC64 ignored; no MIDI thru; Learn arms a Block, next note rebinds (consumed, replaces existing) backed by Layout undo/redo; README recipes REAPER verified, others untested.
@@ -61,10 +63,11 @@ UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 - Release ramp instead of snap on note-off.
 - Per-Block Mix / harmonizer voices (dry + shifted stacked).
 - MIDI CC / pitch-bend passthrough or modulation of Amount.
-- How "instant" Shapes and snaps are smoothed to avoid artifacts (depends on engine behaviour found in A/B).
 - Test strategy: pluginval, offline render regression of a MIDI+guitar fixture.
 - WebView keyboard focus: how the editor hands DAW shortcuts (space, etc.) back to the host; no JUCE fix on Windows, needs UI-side mitigation.
 - Standalone app details beyond "ASIO works" (device selection UI, MIDI input device).
+- Normal/High quality setting (simplest form: halve Signalsmith interval, same latency, ~2x CPU, prepareToPlay only).
+- Mix settings toggles visual design/placement (user: "should look cool").
 
 ## Out of scope
 
@@ -73,4 +76,4 @@ UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 - Commercial distribution, installer, code signing, licensing.
 - macOS / Linux builds, AU / AAX / CLAP exports.
 - Native JUCE Component UI (WebView chosen).
-- Writing our own pitch-shift algorithm.
+- Writing our own pitch-shift algorithm (user wants one later — separate effort after v1).
