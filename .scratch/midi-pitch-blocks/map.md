@@ -19,11 +19,12 @@ A working v1 VST3 (no Standalone, decided 2026-10-08) that loads in REAPER on Wi
 
 ## Next session (updated 2026-10-08)
 
-Done: 09–17. Parked: 18 (engines all sound bad; revisit after UI). Done 19–23 (all build tickets). Pending: user HITL REAPER pass over checklists in 20–23; then engine pick/development (18 parked).
+Done: 09–17. Parked: 18 (engines all sound bad; revisit after UI). Done 19–23 (all build tickets). Pending: user re-test (24 HITL steps); README with REAPER routing recipes (ticket 12) + muted-source-track gotcha; then engine pick/development (18 parked).
 UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
 
+- [REAPER pass fixes](issues/24-reaper-pass-fixes.md) — MIDI fine (user's source track muted → sends muted); text inputs keep focus, export renames Layout/Shape to chosen file name; added `midi_check` + `tools/reaper_e2e.py` CLI render test.
 - [UI part 2: Block editor, Shape picker, Layout menu](issues/23-ui-block-editor.md) — built: `ui/src/blockEditor.js`, curve editing + tension, Shape dedupe/cleanup, Chromatic generator; unbound key shows explicit "+ New Block" button.
 - [UI part 1: top bar, piano strip, pitch meter](issues/22-ui-shell.md) — built: themes hardware/flat/neon via body class, settings.json `{theme}`, 900×560 resizable, Global Duration popover, Layout menu (Chromatic stub), temporary Add Block button; overrun + stale-feed fixes.
 - [Block playback](issues/21-block-playback.md) — built: `src/Playback.h` (no JUCE), per-note snapshot swapped lock-free, MIDI events delayed by per-engine clock delay, Learn rebinds on message thread (undoable), Mix aligned dry; checks in `layout_check`.

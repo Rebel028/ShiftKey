@@ -220,12 +220,20 @@ void ShiftKeyEditor::handle (const juce::var& m)
         choose (false, ShiftKeyProcessor::presetDir ("Layouts"), [this] (const juce::File& f) { loadLayoutFile (f, "import"); });
     else if (type == "layout.export")
     {
-        auto l = layout::sanitise (processor.getLayout());   // fresh copy
-        if (m["name"].isString()) l.getDynamicObject()->setProperty ("name", m["name"]);
+        const auto l = layout::sanitise (processor.getLayout());   // fresh copy; name set from the picked file
         choose (true, ShiftKeyProcessor::presetDir ("Layouts").getChildFile (fileName (m["name"], "Untitled")),
                 [this, l] (const juce::File& f)
                 {
+                    // Name = the file name picked in the dialog: library list, file and in-memory Layout agree.
+                    const auto name = f.getFileNameWithoutExtension();
+                    l.getDynamicObject()->setProperty ("name", name);
                     f.withFileExtension ("json").replaceWithText (juce::JSON::toString (l));
+                    if (processor.getLayout()["name"].toString() != name)
+                    {
+                        auto renamed = layout::sanitise (processor.getLayout());   // fresh copy
+                        renamed.getDynamicObject()->setProperty ("name", name);
+                        processor.setLayout (renamed, "export");
+                    }
                     send ("library", library());
                 });
     }
@@ -247,6 +255,7 @@ void ShiftKeyEditor::handle (const juce::var& m)
         choose (true, ShiftKeyProcessor::presetDir ("Shapes").getChildFile (fileName (s["name"], "Shape")),
                 [this, s] (const juce::File& f)
                 {
+                    s.getDynamicObject()->setProperty ("name", f.getFileNameWithoutExtension());   // library lists by name
                     f.withFileExtension ("json").replaceWithText (juce::JSON::toString (s));
                     send ("library", library());
                 });

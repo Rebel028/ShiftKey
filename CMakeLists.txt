@@ -84,3 +84,9 @@ juce_add_console_app(layout_check)
 target_sources(layout_check PRIVATE tools/layout_check.cpp)
 target_compile_definitions(layout_check PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
 target_link_libraries(layout_check PRIVATE juce::juce_core)
+
+# Headless processor check: Binding + MIDI through processBlock (ticket 24). Links the plugin's shared code.
+add_executable(midi_check tools/midi_check.cpp)
+target_include_directories(midi_check SYSTEM PRIVATE $<TARGET_PROPERTY:ShiftKey,INCLUDE_DIRECTORIES>)
+target_compile_definitions(midi_check PRIVATE $<TARGET_PROPERTY:ShiftKey,COMPILE_DEFINITIONS>)
+target_link_libraries(midi_check PRIVATE ShiftKey)

@@ -374,8 +374,14 @@ fn("getVersion")().then((v) => v && ($("ver").title = v));
 
 // Ticket 17: hand keyboard focus back to the host after each interaction (skip text fields, open selects).
 const releaseFocus = fn("releaseFocus");
-const typing = (el) => el.matches?.("input[type=text],input[type=number],textarea,[contenteditable]");
+// Text fields keep focus while typing (an <input> without a type attribute is a text field too); Enter commits and hands back.
+const typing = (el) => el.matches?.("input:not([type]),input[type=text],input[type=number],textarea,[contenteditable]");
 document.addEventListener("pointerup", (e) => { if (e.target.tagName !== "SELECT" && !typing(e.target)) releaseFocus(); });
 document.addEventListener("change", (e) => { if (!typing(e.target)) releaseFocus(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || !typing(e.target)) return;
+  e.target.blur(); // fires change -> commit
+  releaseFocus();
+});
 
 send("ui.ready");
