@@ -18,13 +18,13 @@ A working v1 VST3 (+ Standalone with ASIO) that loads in REAPER on Windows, pitc
 
 ## Next session (updated 2026-10-08)
 
-Done: 09, 12, 13. Frontier, in order:
-1. Grill 10 (Musical Duration: note values, tempo source, stopped transport, tempo change mid-Block, Standalone tempo).
-2. Grill 11 (pitch control signal: control rate, snap smoothing, clamp, Mix latency alignment). Engine default (Signalsmith) may be revisited here.
+Done: 09, 10, 12, 13. Frontier, in order:
+1. Grill 11 (pitch control signal: control rate, snap smoothing, clamp, Mix latency alignment). Engine default (Signalsmith) may be revisited here.
 UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
 
+- [Musical Duration semantics](issues/10-musical-duration.md) — picker 1/64..1/1 ×S/D/T + 1–4 true bars (`{bars:n}` variant, host time sig); host BPM even when stopped, else Fallback BPM 120 + Fallback meter 4/4 (project state); tempo/meter changes followed live mid-Block; ms 1..10000.
 - [UI mock: editor layout + bridge](issues/13-ui-mock.md) — Keyboard-first: knob top bar, piano strip with Shape thumbnails, Block editor below, pitch meter right; new Block = instant; editor Y axis Semitones default (Normalized toggle), model unchanged; bridge names Blocks by note, sends whole Layout per edit, native owns undo.
 - [MIDI input rules and MIDI Learn UX](issues/12-midi-input-rules.md) — Omni + non-automatable channel param; unbound notes, CC64 ignored; no MIDI thru; Learn arms a Block, next note rebinds (consumed, replaces existing) backed by Layout undo/redo; README recipes REAPER verified, others untested.
 - [Data model + state](issues/09-data-model-and-state.md) — Layout JSON (`version` root, Layout-local Shapes referenced by id, Bindings note→Block); Breakpoint Curve value -1..1, free start, 2..64 points, vertical steps, scalar tension u^(2^(3k)); Amount ±24 float (UI whole st); Duration `{ms}` or `{num,den}` whole-note fraction; one-shot Chromatic generator; presets = Layout only, `%APPDATA%\ShiftKey\{Layouts,Shapes}` + import/export; newer files load best-effort. Base Pitch split: whole-st knob + fine detune.

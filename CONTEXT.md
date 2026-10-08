@@ -14,7 +14,7 @@ The Block currently driving pitch: the top of the Note Stack, or none (pitch = B
 A complete pitch curve, defined over normalized time 0..1, played over a Duration when its bound MIDI note is triggered. A Block has a Shape, an Amount, and optionally its own Duration (otherwise the Global Duration applies).
 
 ### Duration
-How long a Block's Shape takes to play from start to end. Expressed either in absolute time (ms) or musical time (following host tempo). Stored as `{"ms": 300}` or `{"num": 3, "den": 16}` (reduced fraction of a whole note; dotted 1/8 = 3/16, 1/8 triplet = 1/12). Missing = Global Duration. See research/duration-storage.md.
+How long a Block's Shape takes to play from start to end. Expressed either in absolute time (ms) or musical time (following host tempo). Stored as `{"ms": 300}` or `{"num": 3, "den": 16}` (reduced fraction of a whole note; dotted 1/8 = 3/16, 1/8 triplet = 1/12), or `{"bars": n}` (n = 1..4, bar length from host time signature). Musical Durations follow host tempo and meter live; without host tempo/meter, Fallback BPM and Fallback meter apply. Missing = Global Duration. See research/duration-storage.md.
 
 ### Global Duration
 The plugin-wide default Duration used by any Block without its own Duration.
