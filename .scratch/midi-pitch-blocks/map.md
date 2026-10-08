@@ -19,11 +19,12 @@ A working v1 VST3 (no Standalone, decided 2026-10-08) that loads in REAPER on Wi
 
 ## Next session (updated 2026-10-08)
 
-Done: 09–17. Parked: 18 (engines all sound bad; revisit after UI). Done 19, 20. Running: 21 Block playback. Then 22 UI shell → 23 Block editor.
+Done: 09–17. Parked: 18 (engines all sound bad; revisit after UI). Done 19–21. Running: 22 UI shell (+ fix: host block > prepared size overrun, flush UI feed on editor open). Then 23 Block editor. HITL REAPER checklists pending in 20, 21.
 UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
 
+- [Block playback](issues/21-block-playback.md) — built: `src/Playback.h` (no JUCE), per-note snapshot swapped lock-free, MIDI events delayed by per-engine clock delay, Learn rebinds on message thread (undoable), Mix aligned dry; checks in `layout_check`.
 - [Plugin core](issues/20-plugin-core.md) — built: VST3 only, params basePitch/fine/mix/formant/engine + project settings midiChannel/mixLaw/dryAlign/quality, Layout JSON sanitise + native undo (200), presets/import/export, bridge `"sk"` event, focus release; `pitch` param renamed `basePitch`.
 - [Visual style prototype](issues/19-visual-style-prototype.md) — keep all three skins (Hardware / Flat / Neon) behind a per-user Theme setting, default Hardware.
 - [Mono pitch-tracking engine: candidates](issues/16-mono-engine-research.md) — no drop-in lib; prototype fat1 Retuner (patched for range) + Lent PSOLA w/ Helmholtz tracker; mono engines go in the same `engine` dropdown, no mono/poly switch.

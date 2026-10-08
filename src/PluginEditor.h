@@ -24,7 +24,8 @@ private:
     juce::WebBrowserComponent web;
     std::unique_ptr<juce::FileChooser> chooser;
     std::map<juce::String, float> sentParams;   // last value sent per param id (automation -> param.changed)
-    int lastReportedCount = -1;
+    float sentSemis = 1e9f, sentPos = -1;   // last pitch feed sent
+    int sentBlock = -2;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ShiftKeyEditor)
 };

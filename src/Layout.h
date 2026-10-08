@@ -2,6 +2,7 @@
 #include <juce_core/juce_core.h>
 #include <cmath>
 #include <numeric>
+#include "Playback.h"
 
 // Layout JSON model (tickets 09, 10): loader validation/clamping + factory Shapes.
 // A Layout is kept as a juce::var tree; sanitise() is the only way in (host state, presets, imports, UI edits).
@@ -139,5 +140,37 @@ inline const juce::var& factoryShapes()
         return juce::var (out);
     }();
     return shapes;
+}
+
+inline pb::Duration toDuration (const juce::var& d)
+{
+    double a, b;
+    if (num (d["ms"], a))   return { pb::Duration::ms, a };
+    if (num (d["bars"], a)) return { pb::Duration::bars, a };
+    if (num (d["num"], a) && num (d["den"], b)) return { pb::Duration::quarters, 4 * a / b };
+    return {};
+}
+
+// Playback snapshot of a sanitised Layout (message thread; s must be freshly value-initialised).
+inline void compile (const juce::var& l, pb::Snapshot& s)
+{
+    for (auto& bind : *l["bindings"].getArray())
+    {
+        const auto& blk = bind["block"];
+        juce::var shape;
+        for (auto& sh : *l["shapes"].getArray())
+            if (sh["id"].toString() == blk["shape"].toString()) shape = sh;
+        auto& b = s.b[(int) bind["note"]];
+        b.bound = true;
+        b.amount = (float) (double) blk["amount"];
+        b.dur = toDuration (blk["duration"].isObject() ? blk["duration"] : l["globalDuration"]);
+        b.n = shape["points"].size();
+        for (int i = 0; i < b.n; ++i)
+        {
+            b.t[i] = (float) (double) at (at (shape["points"], i), 0);
+            b.v[i] = (float) (double) at (at (shape["points"], i), 1);
+            if (i + 1 < b.n) b.e[i] = (float) std::pow (2.0, 3.0 * (double) at (shape["tension"], i));
+        }
+    }
 }
 } // namespace layout

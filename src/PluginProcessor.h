@@ -4,13 +4,15 @@
 #include "PitchShifter.h"
 #include "Layout.h"
 
-class ShiftKeyProcessor final : public juce::AudioProcessor
+class ShiftKeyProcessor final : public juce::AudioProcessor, private juce::AsyncUpdater
 {
 public:
     ShiftKeyProcessor();
+    ~ShiftKeyProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
+    void reset() override { clearNotes(); }
     bool isBusesLayoutSupported (const BusesLayout&) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
@@ -33,19 +35,23 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
-    std::atomic<int> lastNote { -1 };      // last MIDI note-on seen, for the UI
-    std::atomic<int> noteOnCount { 0 };
+    // UI feed (audio thread -> editor timer). midiEvents: note | on << 8 | bound << 9; -1 = all notes off.
+    juce::AbstractFifo midiFifo { 256 };
+    int midiEvents[256] {};
+    std::atomic<float> uiSemis { 0 }, uiPos { 0 };   // total shift, Active Block clock 0..1
+    std::atomic<int> uiBlock { -1 };                 // Active Block note, -1 none
 
     // Hidden project state (ticket 10): used when the host reports no tempo / meter. Read by ticket 21's Block clock.
     std::atomic<double> fallbackBpm { 120.0 };
     std::atomic<int> fallbackMeterNum { 4 }, fallbackMeterDen { 4 };
 
-    // MIDI Learn: note of the armed Block, -1 = none. Ticket 21's MIDI handler consumes the next note-on.
+    // MIDI Learn: note of the armed Block, -1 = none. processBlock consumes the next note-on (after the channel filter).
     std::atomic<int> learnBlock { -1 };
+    struct { int from = -1, to = -1; bool replaced = false; } lastLearn;   // message thread; read on onLayoutChanged ("learn")
 
     // Layout + its undo history. Message thread only.
     const juce::var& getLayout() const { return currentLayout; }
-    // Sanitises, records undo (if undoable), notifies onLayoutChanged. Ticket 21: compile the audio-thread snapshot here.
+    // Sanitises, records undo (if undoable), publishes the playback snapshot, notifies onLayoutChanged.
     void setLayout (const juce::var& newLayout, const juce::String& reason, bool undoable = true);
     bool undoLayout();
     bool redoLayout();
@@ -61,6 +67,29 @@ private:
     std::atomic<float>* fineParam = nullptr;
     std::atomic<float>* formantParam = nullptr;
     std::atomic<float>* qualityParam = nullptr;
+    std::atomic<float>* mixParam = nullptr;
+    std::atomic<float>* mixLawParam = nullptr;
+    std::atomic<float>* dryAlignParam = nullptr;
+    std::atomic<float>* midiChannelParam = nullptr;
+
+    void handleAsyncUpdate() override;   // frees retired snapshot, applies a Learn
+    void publish();                      // currentLayout -> pending snapshot
+    void clearNotes();
+
+    // Snapshot hand-off: message thread fills `pending`; audio thread swaps it into `live` and parks the old one in
+    // `trash` (only when trash is empty), message thread deletes trash. Audio thread never allocates or frees.
+    pb::Snapshot* live = nullptr;
+    std::atomic<pb::Snapshot*> pending { nullptr }, trash { nullptr };
+    std::atomic<int> learned { -1 };     // armedNote << 8 | newNote, audio -> message thread
+
+    pb::Player player;
+    struct Event { juce::int64 t; int type, note; };   // type: 0 off, 1 on, 2 clear
+    Event queue[1024];                                 // MIDI delayed by the engine's Block clock delay
+    int qHead = 0, qSize = 0;
+    juce::int64 now = 0;                               // samples since start
+    bool wasPlaying = false;
+    juce::AudioBuffer<float> dryDelay;                 // Mix: dry delayed by reported latency
+    int delayPos = 0;
 
     juce::var currentLayout = layout::defaultLayout();
     std::vector<juce::var> undoStack, redoStack;   // ponytail: whole-Layout snapshots, capped; diffs if memory matters

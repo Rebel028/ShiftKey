@@ -45,8 +45,16 @@ ShiftKeyEditor::ShiftKeyEditor (ShiftKeyProcessor& p)
         if (reason == "update")   // UI's own edit: it already has the Layout
             send ("layout.history", obj ({ { "canUndo", processor.canUndo() }, { "canRedo", processor.canRedo() } }));
         else
+        {
+            if (reason == "learn")
+            {
+                const auto& l = processor.lastLearn;
+                send ("learn.bound", obj ({ { "block", l.from }, { "note", l.to }, { "replaced", l.replaced } }));
+                send ("learn.state", obj ({ { "block", -1 } }));
+            }
             send ("layout.changed", obj ({ { "reason", reason }, { "layout", processor.getLayout() },
                                            { "canUndo", processor.canUndo() }, { "canRedo", processor.canRedo() } }));
+        }
     };
     addAndMakeVisible (web);
    #if SK_DEV_SERVER
@@ -204,12 +212,21 @@ void ShiftKeyEditor::timerCallback()
         }
     }
 
-    // ponytail: placeholder MIDI feed for the basic panel; ticket 21 replaces it with midi.note.
-    const auto count = processor.noteOnCount.load();
-    if (count == lastReportedCount)
-        return;
-    lastReportedCount = count;
-    send ("midi", obj ({ { "note", processor.lastNote.load() }, { "count", count } }));
+    // Playback feed from the audio thread: MIDI events (FIFO), pitch on change.
+    while (processor.midiFifo.getNumReady() > 0)
+    {
+        const auto r = processor.midiFifo.read (1);
+        const int v = processor.midiEvents[r.startIndex1];
+        if (v < 0) send ("midi.allNotesOff");
+        else send ("midi.note", obj ({ { "note", v & 127 }, { "on", (v >> 8 & 1) != 0 }, { "bound", (v >> 9 & 1) != 0 } }));
+    }
+    const float semis = processor.uiSemis.load(), pos = processor.uiPos.load();
+    const int block = processor.uiBlock.load();
+    if (semis != sentSemis || pos != sentPos || block != sentBlock)
+    {
+        sentSemis = semis; sentPos = pos; sentBlock = block;
+        send ("pitch", obj ({ { "semis", semis }, { "block", block }, { "pos", pos } }));
+    }
 }
 
 std::optional<juce::WebBrowserComponent::Resource> ShiftKeyEditor::getResource (const juce::String& url)

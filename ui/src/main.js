@@ -29,10 +29,8 @@ slider.addEventListener("pointerup", () => send("param.gesture", { id: "basePitc
 slider.addEventListener("dblclick", () => send("param.set", { id: "basePitch", value: 0 }));
 formantEl.addEventListener("change", () => send("param.set", { id: "formant", value: formantEl.checked ? 1 : 0 }));
 
-handlers.midi = ({ note, count }) => {
-  document.getElementById("note").textContent = note < 0 ? "–" : note;
-  document.getElementById("count").textContent = count;
-};
+handlers["midi.note"] = ({ note, on }) => on && (document.getElementById("note").textContent = note);
+handlers.pitch = ({ semis }) => (document.getElementById("semis").textContent = semis.toFixed(2));
 
 Juce.getNativeFunction("getVersion")().then((v) => (document.getElementById("ver").textContent = v));
 
