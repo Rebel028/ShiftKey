@@ -36,7 +36,7 @@ Acceptance: one offline console check (curve eval, Note Stack, Duration→sample
 
 **Checks:**
 ```
-cmd.exe /c "cd /d D:\repos\llm\vst\ui && npm run build"
+cmd.exe /c "cd /d D:\repos\Cpp\ShiftKey\ui && npm run build"
 cmd.exe /c build.bat Release
 cmd.exe /c "build\Release\layout_check_artefacts\Release\layout_check.exe"   # layout_check: all passed, exit 0
 ```

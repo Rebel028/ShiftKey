@@ -9,12 +9,12 @@ A working v1 VST3 (no Standalone, decided 2026-10-08) that loads in REAPER on Wi
 - Domain glossary: `CONTEXT.md` at repo root. Consult `/domain-modeling` when touching the model.
 - Decisions default to `/grilling` via AskUserQuestion, one question at a time, with a recommendation.
 - Deps: vcpkg manifest + overlay ports (ticket 26), no submodules.
-- Stack decided: JUCE 9.0.3 (same minimums as JUCE 8) + WebView2 editor (HTML/JS, Vite), C++17 DSP, CMake + Ninja + MSVC 14.29 (VS2019 Build Tools) driven from WSL via `cmd.exe` + `vcvars64.bat`. Project lives on `D:\repos\llm\vst`.
+- Stack decided: JUCE 9.0.3 (same minimums as JUCE 8) + WebView2 editor (HTML/JS, Vite), C++17 DSP, CMake + Ninja + MSVC 14.29 (VS2019 Build Tools) driven from WSL via `cmd.exe` + `vcvars64.bat`. Project lives on `D:\repos\Cpp\ShiftKey`.
 - License: GPLv3, personal/open source. All GPL-compatible engines allowed.
 - Engine behind a thin interface; Signalsmith Stretch first, Rubber Band R3 second, A/B by ear in REAPER.
 - Test host: REAPER (installed, config in `%APPDATA%\REAPER`). Plugin output dir: `C:\Program Files\Common Files\VST3`.
 - Ponytail + caveman modes active for this effort: shortest working diff, terse prose.
-- Build: `cmd.exe /c build.bat [Release|Debug]` (UI first: `cmd.exe /c "cd /d D:\repos\llm\vst\ui && npm run build"`). VST3 lands in `%LOCALAPPDATA%\Programs\Common\VST3`. Validate: `D:\SDKs\pluginval\pluginval.exe --strictness-level 10 --skip-gui-tests --validate <vst3>`.
+- Build: `cmd.exe /c build.bat [Release|Debug]` (UI first: `cmd.exe /c "cd /d D:\repos\Cpp\ShiftKey\ui && npm run build"`). VST3 lands in `%LOCALAPPDATA%\Programs\Common\VST3`. Validate: `D:\SDKs\pluginval\pluginval.exe --strictness-level 10 --skip-gui-tests --validate <vst3>`.
 - **Execution carried into this map (user, 2026-10-08):** build tickets 20–23 are executed here by Opus subagents; engine pick/development deferred until UI + controls exist.
 - Research findings live in `.scratch/midi-pitch-blocks/research/<slug>.md` (no git branches; local tracker).
 

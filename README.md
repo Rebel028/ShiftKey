@@ -104,7 +104,7 @@ Requirements, as used here:
 Setup and build, run from WSL:
 
 ```
-cmd.exe /c "cd /d D:\repos\llm\vst\ui && npm install && npm run build"   # UI bundle first
+cmd.exe /c "cd /d D:\repos\Cpp\ShiftKey\ui && npm install && npm run build"   # UI bundle first
 cmd.exe /c build.bat Release                                              # or Debug
 ```
 

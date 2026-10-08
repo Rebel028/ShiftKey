@@ -42,7 +42,7 @@ Recommended Block clock delay: **SS Default 2880 smp, SS LowLat 960 smp (= `inpu
 Rerun (from WSL, after `cmd.exe /c build.bat Release`):
 
 ```
-cmd.exe /c "cd /d D:\repos\llm\vst && build\Release\pitch_offset.exe"
+cmd.exe /c "cd /d D:\repos\Cpp\ShiftKey && build\Release\pitch_offset.exe"
 ```
 
 **Decision (user, 2026-10-08):** constants SS Default 2880, SS LowLat 960, RB Live 0 (single value; downward/below-0 changes land ~49 ms early, accepted). RB `insufficient data at output` log on crossing below 0 st: check by ear in implementation listen. User plans own engine later (separate effort, out of scope here).

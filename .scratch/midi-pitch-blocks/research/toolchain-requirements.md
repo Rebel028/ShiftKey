@@ -72,8 +72,8 @@ Note from JUCE docs: "You should always use a CMake that's newer than your build
 Invocation from the existing WSL -> cmd.exe + vcvars64.bat flow (Ninja from the VS bundle is already on PATH after vcvars64):
 ```cmd
 call "C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
-"C:\Program Files\CMake\bin\cmake.exe" -S D:\repos\llm\vst -B D:\repos\llm\vst\build -G Ninja -DCMAKE_BUILD_TYPE=Release
-"C:\Program Files\CMake\bin\cmake.exe" --build D:\repos\llm\vst\build
+"C:\Program Files\CMake\bin\cmake.exe" -S D:\repos\Cpp\ShiftKey -B D:\repos\Cpp\ShiftKey\build -G Ninja -DCMAKE_BUILD_TYPE=Release
+"C:\Program Files\CMake\bin\cmake.exe" --build D:\repos\Cpp\ShiftKey\build
 ```
 (Use the full path so the VS-bundled 3.20 earlier on PATH is never picked up.)
 
@@ -139,7 +139,7 @@ target_compile_definitions(MyPlugin PUBLIC JUCE_ASIO=1 JUCE_WEB_BROWSER=1 JUCE_U
   ```cmd
   powershell -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip -OutFile pluginval.zip"
   powershell -Command "Expand-Archive pluginval.zip -DestinationPath D:\tools\pluginval"
-  D:\tools\pluginval\pluginval.exe --strictness-level 10 --skip-gui-tests --timeout-ms 60000 --output-dir D:\repos\llm\vst\build\pluginval "D:\repos\llm\vst\build\MyPlugin_artefacts\Release\VST3\MyPlugin.vst3"
+  D:\tools\pluginval\pluginval.exe --strictness-level 10 --skip-gui-tests --timeout-ms 60000 --output-dir D:\repos\Cpp\ShiftKey\build\pluginval "D:\repos\Cpp\ShiftKey\build\MyPlugin_artefacts\Release\VST3\MyPlugin.vst3"
   if %ERRORLEVEL% neq 0 exit /b 1
   ```
   Drop `--skip-gui-tests` for a full run on the desktop (it exists for headless CI). Source for the Windows download snippet: https://github.com/Tracktion/pluginval/blob/develop/docs/Adding%20pluginval%20to%20CI.md
@@ -156,7 +156,7 @@ Already present and sufficient: VS2019 Build Tools / MSVC 14.29, Ninja (VS bundl
    (Fallback without winget: `msiexec /i cmake-4.4.4-windows-x86_64.msi ADD_CMAKE_TO_PATH=System /qn` from https://github.com/Kitware/CMake/releases/download/v4.4.4/cmake-4.4.4-windows-x86_64.msi)
 2. **JUCE source** — as a submodule at the release tag (no system install):
    ```bash
-   cd /mnt/d/repos/llm/vst && git submodule add https://github.com/juce-framework/JUCE.git JUCE && git -C JUCE checkout 9.0.3
+   cd /mnt/d/repos/Cpp/ShiftKey && git submodule add https://github.com/juce-framework/JUCE.git JUCE && git -C JUCE checkout 9.0.3
    ```
 3. **WebView2 SDK NuGet package** (build-time, for `NEEDS_WEBVIEW2 TRUE` + static `WebView2LoaderStatic.lib`), PowerShell on Windows:
    ```powershell

@@ -17,7 +17,7 @@
 ## Build / validate (from WSL)
 
 ```
-cmd.exe /c "cd /d D:\repos\llm\vst\ui && npm run build"   # UI bundle first
+cmd.exe /c "cd /d D:\repos\Cpp\ShiftKey\ui && npm run build"   # UI bundle first
 cmd.exe /c build.bat [Release|Debug]                       # MSVC via vcvars, Ninja
 D:\SDKs\pluginval\pluginval.exe --strictness-level 10 --skip-gui-tests --validate %LOCALAPPDATA%\Programs\Common\VST3\ShiftKey.vst3
 ```
