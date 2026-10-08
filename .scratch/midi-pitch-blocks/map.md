@@ -19,7 +19,7 @@ A working v1 VST3 (no Standalone, decided 2026-10-08) that loads in REAPER on Wi
 
 ## Next session (updated 2026-10-08)
 
-Done: 09–17. Parked: 18 (engines all sound bad; revisit after UI). Done 19–23 (all build tickets). Pending: user re-test (24 HITL steps); README with REAPER routing recipes (ticket 12) + muted-source-track gotcha; then engine pick/development (18 parked).
+Done: 09–17. Parked: 18 (engines all sound bad; revisit after UI). Done 19–23 (all build tickets). Pending: user re-test (24 HITL steps); then engine pick/development (18 parked).
 UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
