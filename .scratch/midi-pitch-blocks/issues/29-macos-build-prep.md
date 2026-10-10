@@ -40,3 +40,5 @@ Make ShiftKey buildable on Apple Silicon (VST3 + AU) without breaking the Window
 ## Note 2026-10-10: CI Pitchwing
 
 Windows CI (`build.yml`) now checks out private `Rebel028/pitchwing` and builds with `SHIFTKEY_PITCHWING=ON` when repo secret `PITCHWING_TOKEN` (fine-grained PAT, Contents read) exists; otherwise OFF as before. Setup in `docs/ci.md`. No macOS CI job yet.
+
+CI 2026-10-10: `release.yml` merged into `build.yml` (release = gated job after build on master); builds run only on build-input paths (`docs/ci.md`). A future macOS job goes into `build.yml`.

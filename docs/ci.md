@@ -1,10 +1,17 @@
 # CI
 
-Two GitHub Actions workflows in `.github/workflows/`. Windows x64 only.
+One GitHub Actions workflow, `.github/workflows/build.yml`. Windows x64 only.
 
-## build.yml
+## Triggers
 
-Runs on every push (any branch), every pull request, manual dispatch, and as a reusable workflow (`workflow_call`) from `release.yml`.
+- `push` to any branch (not tags) and `pull_request`, but only when the change touches a build input:
+  `CMakeLists.txt`, `src/**`, `tools/**`, `external/**`, `ports/**`, `vcpkg.json`, `vcpkg-configuration.json`, `ui/**`, `build.bat`, `build.sh`, `.github/workflows/build.yml`.
+  Pushes that only touch `docs/`, `.scratch/`, `README.md`, `CONTEXT.md`, `CLAUDE.md`, `LICENSE`, `.gitignore` do not build. Changes in the Pitchwing repo do not trigger either.
+- `workflow_dispatch` (Actions → build → Run workflow): no path filter. To force a build of a docs-only commit (or to pick up new Pitchwing commits), use this.
+
+GitHub path-filter limits: a push of more than 1,000 commits always runs; tag pushes ignore path filters (hence `branches: ['**']`).
+
+## build job
 
 Steps on `windows-latest`:
 
@@ -27,13 +34,14 @@ Steps on `windows-latest`:
 6. Run `layout_check` and `midi_check` (non-zero exit fails the job). `pitch_offset` is built but not run.
 7. Upload `ShiftKey.vst3` as artifact `ShiftKey-vst3-<short sha>` (Actions run page → Artifacts; unzip to get the `ShiftKey.vst3/` bundle).
 
-## release.yml
+## release job
 
-Runs on push to `master` that touches `CMakeLists.txt`, or manual dispatch.
+Runs after `build` succeeds, only for a `push` to `master` (never for pull requests, other branches or manual dispatch). `ubuntu-latest`, `contents: write`.
 
-1. `version` job reads `project(ShiftKey VERSION x.y.z)` from `CMakeLists.txt`. If tag `vx.y.z` already exists on the remote, it logs "version unchanged, nothing to release" and the other jobs are skipped.
-2. `build` job calls `build.yml`.
-3. `release` job zips the bundle to `ShiftKey-vx.y.z-win64-vst3.zip` and runs `gh release create vx.y.z --target <commit> --generate-notes`, which creates the tag and the GitHub Release with the zip attached.
+1. Reads `project(ShiftKey VERSION x.y.z)` from `CMakeLists.txt`. If tag `vx.y.z` already exists on the remote, it logs "version unchanged, nothing to release" and ends successfully.
+2. Otherwise downloads the `build` job's artifact, zips it to `ShiftKey-vx.y.z-win64-vst3.zip` and runs `gh release create vx.y.z --target <commit> --title "ShiftKey vx.y.z" --generate-notes`, which creates the tag and the GitHub Release with the zip attached.
+
+A version bump therefore builds the commit once and releases from that same run.
 
 ## How to release
 
@@ -41,8 +49,8 @@ Bump `project(ShiftKey VERSION ...)` in `CMakeLists.txt`, commit, push to `maste
 
 ## Secrets
 
-- `GITHUB_TOKEN` (built in; `contents: write` in `release.yml` only).
-- `PITCHWING_TOKEN` (optional): see below. `release.yml` calls `build.yml` with `secrets: inherit`, since reusable workflows get no secrets otherwise.
+- `GITHUB_TOKEN` (built in; `contents: read` for the build job, `contents: write` for the release job only).
+- `PITCHWING_TOKEN` (optional): see below.
 
 ## Pitchwing engine in CI
 
@@ -62,9 +70,8 @@ Pull requests from forks never receive secrets, so they build without Pitchwing.
 
 ## Known gaps
 
-- First run is slow (JUCE and rubberband ports build from source) until the vcpkg cache is warm. A change to `vcpkg.json` or `ports/` makes a new cache key (falls back to the newest older cache).
-- A release push also triggers `build.yml`, so the commit builds twice.
-- Manual dispatch of `release.yml` from a non-`master` branch tags that branch's commit.
+- The first run (~10 min) is slow because the vcpkg cache is cold: JUCE and rubberband ports build from source. Later runs restore the cache and should be much faster. Cache key: `vcpkg-x64-windows-static-md-<hash of vcpkg.json, vcpkg-configuration.json, ports/**>`; a change to those files makes a new key, which falls back to the newest older cache (`restore-keys: vcpkg-x64-windows-static-md-`).
+- If two version-bump pushes land on `master` close together, the second release job may fail on the already-created tag.
 - `COPY_PLUGIN_AFTER_BUILD TRUE` is hardcoded in `CMakeLists.txt`, so CI also copies the bundle into the runner's `%LOCALAPPDATA%\Programs\Common\VST3` (harmless). JUCE has no cache variable to override it.
 - No macOS job. No pluginval run.
 - Untested until the first push to GitHub.

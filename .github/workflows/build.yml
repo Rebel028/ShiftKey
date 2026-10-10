@@ -1,22 +1,42 @@
 name: build
 
+# Build inputs only; docs/.scratch-only pushes skip the run (workflow_dispatch forces one).
+# Keep both lists and docs/ci.md in sync.
 on:
   push:
+    branches: ['**']  # no tags: path filters are not evaluated for tag pushes
+    paths:
+      - CMakeLists.txt
+      - src/**
+      - tools/**
+      - external/**
+      - ports/**
+      - vcpkg.json
+      - vcpkg-configuration.json
+      - ui/**
+      - build.bat
+      - build.sh
+      - .github/workflows/build.yml
   pull_request:
+    paths:
+      - CMakeLists.txt
+      - src/**
+      - tools/**
+      - external/**
+      - ports/**
+      - vcpkg.json
+      - vcpkg-configuration.json
+      - ui/**
+      - build.bat
+      - build.sh
+      - .github/workflows/build.yml
   workflow_dispatch:
-  # release.yml reuses this workflow; the artifact output names the uploaded VST3 bundle.
-  workflow_call:
-    outputs:
-      artifact:
-        description: Name of the uploaded artifact holding ShiftKey.vst3
-        value: ${{ jobs.build.outputs.artifact }}
-
-permissions:
-  contents: read
 
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: read
     outputs:
       artifact: ${{ steps.name.outputs.artifact }}
     env:
@@ -136,3 +156,44 @@ jobs:
           name: ${{ steps.name.outputs.artifact }}
           path: dist/
           if-no-files-found: error
+
+  # Master pushes only: tag + GitHub Release when project(ShiftKey VERSION) has no v<ver> tag yet.
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          version=$(sed -nE 's/^project\(ShiftKey VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt)
+          if [ -z "$version" ]; then echo "::error::project(ShiftKey VERSION x.y.z) not found in CMakeLists.txt"; exit 1; fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "v$version already tagged: version unchanged, nothing to release"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.check.outputs.release == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: dist
+      - if: steps.check.outputs.release == 'true'
+        name: Zip bundle
+        working-directory: dist
+        run: zip -r "../ShiftKey-${{ steps.check.outputs.tag }}-win64-vst3.zip" ShiftKey.vst3
+      # gh creates the tag on the built commit.
+      - if: steps.check.outputs.release == 'true'
+        name: Create release
+        env:
+          TAG: ${{ steps.check.outputs.tag }}
+        run: >
+          gh release create "$TAG" "ShiftKey-$TAG-win64-vst3.zip"
+          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "ShiftKey $TAG" --generate-notes
