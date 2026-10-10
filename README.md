@@ -1,4 +1,5 @@
 # ShiftKey
+<img width="900" height="560" alt="image" src="https://github.com/user-attachments/assets/3b1fcb8b-52cf-4401-ba6a-447f6fd53f6c" />
 
 ShiftKey is a VST3 pitch-shift effect for guitar on Windows. Instead of drawing pitch automation, you bind MIDI notes to **Blocks**: each Block is a pitch curve (a **Shape**) with an **Amount** in semitones, played over a fixed **Duration**. Play a bound note and the guitar's pitch follows that Block's curve. Release it and pitch snaps back to the **Base Pitch**. The guitar input can be polyphonic. The UI is a custom WebView2 (HTML/JS) editor.
 
@@ -126,7 +127,7 @@ python3 tools/reaper_e2e.py                                                # REA
 
 ## License and credits
 
-ShiftKey (by Rebel028) is licensed under the GPLv3.
+ShiftKey (by Rebel028) is licensed under the MIT.
 
 Third-party code:
 - [JUCE](https://juce.com) (GPLv3 option): plugin framework and WebView2 editor.
