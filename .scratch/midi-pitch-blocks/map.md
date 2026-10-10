@@ -25,6 +25,7 @@ UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
 
+- [macOS / Apple Silicon build prep](issues/29-macos-build-prep.md) — **pending verification** on user's Mac: `FORMATS VST3 AU` (JUCE drops AU off macOS; AU type = MusicEffect default), `SHIFTKEY_COPY_PLUGIN` option (CI OFF), VST3 copy dir Windows-only, Accelerate for rubberband on Apple, `build.sh` (arm64-osx, `--allow-unsupported` for juce port), `docs/apple-silicon.md`. Windows build + pluginval unchanged.
 - [Pitchwing optional + Rebel028](issues/28-pitchwing-optional-rebrand.md) — Pitchwing auto-detected (`PITCHWING_DIR`, `-DSHIFTKEY_PITCHWING=OFF`), listed first and default when built in; engine saved by name with legacy-index migration; vendor Rebel028 / `Rb28` (REAPER sees a new plugin once).
 - [Pitchwing engine](issues/27-pitchwing-engine.md) — 7th engine: sibling `../Pitchwing` LiveEngine via `add_subdirectory` (`PITCHWING_DIR`), 479 smp @48k, clock delay 0 (measured late +13…+95 mean, never early); formant/quality no-ops.
 - [Dependencies via vcpkg manifest](issues/26-vcpkg-deps.md) — submodules removed; JUCE 9.0.3, rubberband 4.0.0, signalsmith-stretch 1.4.0, signalsmith-linear 0.6.4 as overlay ports; `@juce-framework/webview` from npm.
@@ -78,7 +79,7 @@ UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 - [Obtain Steinberg ASIO SDK](issues/05-asio-sdk.md) — closed: JUCE ≥ 8.0.11 bundles ASIO headers under GPLv3, nothing to download.
 
 - Commercial distribution, installer, code signing, licensing.
-- macOS / Linux builds, AU / AAX / CLAP exports.
+- Linux builds, AAX / CLAP exports. (macOS arm64 VST3/AU build prep added 2026-10-10, ticket 29, unverified.)
 - Native JUCE Component UI (WebView chosen).
 - After v1: velocity→Amount, start from current pitch, release ramp, CC/pitch-bend modulation, lookahead stretch-to-note, per-Block Mix/harmonizer voices.
 - Standalone app (dropped from v1 2026-10-08).

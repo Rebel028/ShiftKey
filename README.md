@@ -8,7 +8,7 @@ Terms in **bold** are defined in [`CONTEXT.md`](CONTEXT.md).
 
 v1 is in progress. Block playback, MIDI Learn, the Block editor, presets and the UI work and are tested in REAPER. The pitch-shift engines are still being evaluated, and **all current engines are placeholders quality-wise**: none sounds good enough yet. Expect artifacts. Picking or writing the final engine comes after v1.
 
-Only VST3 on Windows x64 is supported. There is no Standalone app and no macOS or Linux build.
+Only VST3 on Windows x64 is supported. There is no Standalone app and no Linux build. A macOS (Apple Silicon) VST3/AU build is prepared but not yet verified; see [`docs/apple-silicon.md`](docs/apple-silicon.md).
 
 ## Quick start (REAPER)
 
@@ -119,6 +119,10 @@ cmd.exe /c build\Release\pitch_offset.exe                                  # eng
 cmd.exe /c "D:\SDKs\pluginval\pluginval.exe --strictness-level 10 --skip-gui-tests --validate %LOCALAPPDATA%\Programs\Common\VST3\ShiftKey.vst3"
 python3 tools/reaper_e2e.py                                                # REAPER CLI render; close REAPER first
 ```
+
+### macOS (Apple Silicon, unverified)
+
+`./build.sh Release` after `cd ui && npm ci && npm run build`. Setup from a fresh Mac, verification and known gaps: [`docs/apple-silicon.md`](docs/apple-silicon.md). `-DSHIFTKEY_COPY_PLUGIN=OFF` skips the post-build copy into the plug-in folder on any platform.
 
 ## License and credits
 

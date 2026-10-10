@@ -94,6 +94,7 @@ jobs:
           -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
           -DJUCE_WEBVIEW2_PACKAGE_LOCATION="$env:WEBVIEW2_DIR"
           -DSHIFTKEY_PITCHWING=OFF
+          -DSHIFTKEY_COPY_PLUGIN=OFF
 
       # Save right after configure (vcpkg installs deps there) so a later build failure keeps the cache.
       - if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'

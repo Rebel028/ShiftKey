@@ -10,6 +10,9 @@ set(JUCE_WEBVIEW2_PACKAGE_LOCATION "D:/SDKs/WebView2" CACHE PATH "Folder contain
 # Deps from vcpkg manifest (vcpkg.json, overlay ports in ports/)
 find_package(JUCE CONFIG REQUIRED)
 find_package(rubberband CONFIG REQUIRED)
+if(APPLE)  # RubberBandSingle.cpp uses vDSP on Apple; the overlay port's static lib does not link it
+    target_link_libraries(rubberband::rubberband INTERFACE "-framework Accelerate")
+endif()
 find_path(SIGNALSMITH_INCLUDE_DIR signalsmith-stretch/signalsmith-stretch.h REQUIRED)
 
 # Pitch-shift engines (see .scratch/midi-pitch-blocks/research/)
@@ -38,19 +41,25 @@ else()
     message(STATUS "Pitchwing: not found at ${PITCHWING_DIR}, engine disabled")
 endif()
 
+option(SHIFTKEY_COPY_PLUGIN "Copy the plugin into the user's plug-in folder after build" ON)
+if(WIN32)  # per-user VST3 folder; elsewhere JUCE's defaults (~/Library/Audio/Plug-Ins/{VST3,Components} on macOS)
+    set_directory_properties(PROPERTIES JUCE_VST3_COPY_DIR "$ENV{LOCALAPPDATA}/Programs/Common/VST3")
+endif()
+
+# AU is dropped by JUCE off macOS; AU type defaults to kAudioUnitType_MusicEffect (MIDI input, not synth).
+# NEEDS_WEBVIEW2 and the WebView2 defines are Windows-only in JUCE; macOS uses WKWebView.
 juce_add_plugin(ShiftKey
     COMPANY_NAME "Rebel028"
     PLUGIN_MANUFACTURER_CODE Rb28
     PLUGIN_CODE Shky
     PRODUCT_NAME "ShiftKey"
-    FORMATS VST3
+    FORMATS VST3 AU
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     NEEDS_WEBVIEW2 TRUE
-    COPY_PLUGIN_AFTER_BUILD TRUE
-    VST3_COPY_DIR "$ENV{LOCALAPPDATA}/Programs/Common/VST3")
+    COPY_PLUGIN_AFTER_BUILD ${SHIFTKEY_COPY_PLUGIN})
 
 # UI bundle produced by `npm run build` in ui/ (see build.bat)
 juce_add_binary_data(ShiftKeyAssets SOURCES
