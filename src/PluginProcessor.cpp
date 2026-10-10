@@ -18,7 +18,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createParams()
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "mix", 1 }, "Mix", NormalisableRange<float> (0.0f, 1.0f), 1.0f));
     l.add (std::make_unique<AudioParameterBool> (ParameterID { "formant", 1 }, "Formant", false));
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { "engine", 1 }, "Engine",
-        StringArray { "Signalsmith", "Signalsmith LowLat", "Rubber Band", "Mono fat1", "Mono fat1 Fast", "Mono PSOLA" }, 0));
+        StringArray (engineNames, (int) std::size (engineNames)), 0));
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { "midiChannel", 1 }, "MIDI Channel", channels, 0, fixed));
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { "mixLaw", 1 }, "Mix Law", StringArray { "Linear", "Equal Power" }, 0, fixed));
     l.add (std::make_unique<AudioParameterBool> (ParameterID { "dryAlign", 1 }, "Dry Alignment", true,
@@ -28,7 +28,12 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createParams()
 }
 
 // Block clock delay per engine at 48 kHz (tickets 15, 18): late start so the shift lands on the note. Scaled by sample rate.
-static constexpr int clockDelay48k[] = { 2880, 960, 0, 1040, 150, 0 };
+static constexpr int clockDelay48k[] = {
+#if SHIFTKEY_HAVE_PITCHWING
+    0,   // Pitchwing: measured late, never early (ticket 27)
+#endif
+    2880, 960, 0, 1040, 150, 0 };
+static_assert (std::size (clockDelay48k) == std::size (engineNames));
 
 ShiftKeyProcessor::ShiftKeyProcessor()
     : AudioProcessor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
@@ -44,12 +49,16 @@ ShiftKeyProcessor::ShiftKeyProcessor()
     mixLawParam      = apvts.getRawParameterValue ("mixLaw");
     dryAlignParam    = apvts.getRawParameterValue ("dryAlign");
     midiChannelParam = apvts.getRawParameterValue ("midiChannel");
-    engines[0] = std::make_unique<StretchShifter> (false);
-    engines[1] = std::make_unique<StretchShifter> (true);
-    engines[2] = std::make_unique<RubberBandShifter>();
-    engines[3] = std::make_unique<Fat1Shifter> (false);
-    engines[4] = std::make_unique<Fat1Shifter> (true);
-    engines[5] = std::make_unique<PsolaShifter>();
+    int e = 0;   // order = engineNames
+#if SHIFTKEY_HAVE_PITCHWING
+    engines[e++] = std::make_unique<PitchwingShifter>();
+#endif
+    engines[e++] = std::make_unique<StretchShifter> (false);
+    engines[e++] = std::make_unique<StretchShifter> (true);
+    engines[e++] = std::make_unique<RubberBandShifter>();
+    engines[e++] = std::make_unique<Fat1Shifter> (false);
+    engines[e++] = std::make_unique<Fat1Shifter> (true);
+    engines[e++] = std::make_unique<PsolaShifter>();
     live = new pb::Snapshot();
     layout::compile (currentLayout, *live);
 }
@@ -252,6 +261,7 @@ void ShiftKeyProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("fallbackMeterNum", fallbackMeterNum.load(), nullptr);
     state.setProperty ("fallbackMeterDen", fallbackMeterDen.load(), nullptr);
     state.setProperty ("layout", juce::JSON::toString (currentLayout, true), nullptr);
+    state.setProperty ("engineName", engineNames[juce::jlimit (0, (int) std::size (engines) - 1, (int) engineParam->load())], nullptr);
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -262,7 +272,13 @@ void ShiftKeyProcessor::setStateInformation (const void* data, int sizeInBytes)
     auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
         return;
-    const auto state = juce::ValueTree::fromXml (*xml);
+    auto state = juce::ValueTree::fromXml (*xml);
+    // Engine by name, so projects survive builds with/without Pitchwing. No engineName = pre-ticket-28 project: index into this legacy list.
+    static const char* legacy[] = { "Signalsmith", "Signalsmith LowLat", "Rubber Band", "Mono fat1", "Mono fat1 Fast", "Mono PSOLA", "Pitchwing" };
+    auto engine = state.getChildWithProperty ("id", "engine");
+    const auto name = state.getProperty ("engineName", legacy[juce::jlimit (0, 6, (int) engine.getProperty ("value"))]).toString();
+    if (engine.isValid())   // unknown name (Pitchwing project, build without it) -> default engine
+        engine.setProperty ("value", juce::jmax (0, juce::StringArray (engineNames, (int) std::size (engineNames)).indexOf (name)), nullptr);
     apvts.replaceState (state);
     fallbackBpm      = juce::jlimit (20.0, 999.0, (double) state.getProperty ("fallbackBpm", 120.0));
     fallbackMeterNum = juce::jlimit (1, 32, (int) state.getProperty ("fallbackMeterNum", 4));

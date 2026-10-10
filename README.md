@@ -74,7 +74,7 @@ These recipes come from each DAW's documentation. None of them has been tried wi
   - **Dry align** (default on) delays the dry signal to line up with the engine's latency.
   - The shift is timed to land on the MIDI note, not early, for each engine.
 - **Quality.** Normal or High. High halves the Signalsmith engines' processing interval, which uses more CPU. It takes effect the next time the host re-prepares the plugin. The other engines ignore it.
-- **Engine.** Signalsmith (default), Signalsmith LowLat, Rubber Band, Mono fat1, Mono fat1 Fast, Mono PSOLA. The Mono engines expect a single-note input. All of them are placeholders (see Status).
+- **Engine.** Pitchwing (default, when built in), Signalsmith (default without Pitchwing), Signalsmith LowLat, Rubber Band, Mono fat1, Mono fat1 Fast, Mono PSOLA. The Mono engines expect a single-note input. All of them are placeholders (see Status). Projects store the engine by name, so they load the same engine in builds with or without Pitchwing (a Pitchwing project falls back to Signalsmith without it).
 - **Theme** (⚙). Hardware (default), Flat or Neon. Saved per user.
 
 The project saves Base Pitch, Fine, Mix, Formant, Engine, MIDI Channel, Mix law, Dry align, Quality and the current Layout. Only Base Pitch, Fine, Mix, Formant and Engine are automatable.
@@ -122,7 +122,7 @@ python3 tools/reaper_e2e.py                                                # REA
 
 ## License and credits
 
-ShiftKey is licensed under the GPLv3.
+ShiftKey (by Rebel028) is licensed under the GPLv3.
 
 Third-party code:
 - [JUCE](https://juce.com) (GPLv3 option): plugin framework and WebView2 editor.
@@ -130,4 +130,5 @@ Third-party code:
 - [Rubber Band Library](https://breakfastquay.com/rubberband/) (GPL): Rubber Band engine (LiveShifter).
 - [fat1.lv2](https://github.com/x42/fat1.lv2) Retuner and resampler by Fons Adriaensen (zita; GPL-2.0+ / GPL-3.0+), vendored and patched: Mono fat1 engines. See `external/fat1/README.md`.
 - [Helmholtz pitch tracker](http://www.katjaas.nl/helmholtz/helmholtz.html) by Katja Vetter (BSD-3-Clause), via CCRMA chugins, vendored and patched: pitch tracking for Mono PSOLA. See `external/helmholtz/README.md`.
+- [Pitchwing](../Pitchwing): Pitchwing engine (`LiveEngine`), the author's sibling project, optional: built from a source checkout at `PITCHWING_DIR` (default `../Pitchwing`) when present; `-DSHIFTKEY_PITCHWING=OFF` disables it.
 - Mono PSOLA follows Keith Lent's pitch-synchronous method (CMJ 13(4), 1989), transcribed from SuperCollider [PitchShiftPA](https://github.com/dyfer/PitchShiftPA) (GPL-3.0).

@@ -25,6 +25,8 @@ UI prototype kept on branch `prototype/13-ui-mock` (variant A won).
 
 ## Decisions so far
 
+- [Pitchwing optional + Rebel028](issues/28-pitchwing-optional-rebrand.md) — Pitchwing auto-detected (`PITCHWING_DIR`, `-DSHIFTKEY_PITCHWING=OFF`), listed first and default when built in; engine saved by name with legacy-index migration; vendor Rebel028 / `Rb28` (REAPER sees a new plugin once).
+- [Pitchwing engine](issues/27-pitchwing-engine.md) — 7th engine: sibling `../Pitchwing` LiveEngine via `add_subdirectory` (`PITCHWING_DIR`), 479 smp @48k, clock delay 0 (measured late +13…+95 mean, never early); formant/quality no-ops.
 - [Dependencies via vcpkg manifest](issues/26-vcpkg-deps.md) — submodules removed; JUCE 9.0.3, rubberband 4.0.0, signalsmith-stretch 1.4.0, signalsmith-linear 0.6.4 as overlay ports; `@juce-framework/webview` from npm.
 - [Piano key click plays the note](issues/25-ui-key-audition.md) — built: `MidiKeyboardState` merged into processBlock, bypasses channel filter, same path as host MIDI (Learn, Note Stack, delay); one note at a time.
 - [REAPER pass fixes](issues/24-reaper-pass-fixes.md) — MIDI fine (user's source track muted → sends muted); text inputs keep focus, export renames Layout/Shape to chosen file name; added `midi_check` + `tools/reaper_e2e.py` CLI render test.

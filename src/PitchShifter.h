@@ -8,6 +8,9 @@
 #include "rubberband/RubberBandLiveShifter.h"
 #include "fat1/retuner.h"
 #include "helmholtz/Helmholtz_dsp.h"
+#if SHIFTKEY_HAVE_PITCHWING
+#include <pitchwing/LiveEngine.hpp>
+#endif
 
 // Stereo in, stereo out, in != out. prepare() allocates; everything else is audio-thread safe.
 struct PitchShifter
@@ -233,3 +236,29 @@ private:
     int frame = 1024;
     bool preserve = false;
 };
+
+#if SHIFTKEY_HAVE_PITCHWING
+// Stereo: Pitchwing LiveEngine (sibling project ../Pitchwing, see its docs/shiftkey-integration.md).
+// No formant or quality controls in Pitchwing, so setFormant/setHighQuality are no-ops.
+class PitchwingShifter final : public PitchShifter
+{
+public:
+    void prepare (double sampleRate) override { pw = std::make_unique<pitchwing::LiveEngine> (pitchwing::LiveConfig { sampleRate, pitch }); }
+    void reset() override { pw->reset(); }
+    void setShiftSemitones (float s) override   // rejected (non-finite, |s| > 49) keeps the previous target
+    {
+        if (std::isfinite (s) && pw->setPitchSemitones (s) == pitchwing::Status::Ok) pitch = s;
+    }
+    void setFormant (bool) override {}
+    int latencySamples() const override { return (int) pw->latencySamples(); }
+    void process (const float* const* in, float* const* out, int n) override
+    {
+        if (pw->process (in[0], in[1], out[0], out[1], (size_t) n) != pitchwing::Status::Ok)   // e.g. non-finite input: output untouched, so silence it
+            for (int c = 0; c < 2; ++c) std::fill_n (out[c], n, 0.0f);
+    }
+
+private:
+    std::unique_ptr<pitchwing::LiveEngine> pw;
+    double pitch = 0;   // survives prepare()
+};
+#endif

@@ -4,6 +4,13 @@
 #include "PitchShifter.h"
 #include "Layout.h"
 
+// Engine choice list; saved by name (see setStateInformation). Pitchwing first (default) when built in.
+inline constexpr const char* engineNames[] = {
+#if SHIFTKEY_HAVE_PITCHWING
+    "Pitchwing",
+#endif
+    "Signalsmith", "Signalsmith LowLat", "Rubber Band", "Mono fat1", "Mono fat1 Fast", "Mono PSOLA" };
+
 class ShiftKeyProcessor final : public juce::AudioProcessor, private juce::AsyncUpdater
 {
 public:
@@ -98,7 +105,7 @@ private:
     std::vector<juce::var> undoStack, redoStack;   // ponytail: whole-Layout snapshots, capped; diffs if memory matters
 
     // ponytail: A/B prototype keeps all engines prepared; v1 keeps one.
-    std::unique_ptr<PitchShifter> engines[6];
+    std::unique_ptr<PitchShifter> engines[std::size (engineNames)];
     int curEngine = -1;
     juce::AudioBuffer<float> dry, wet;
     juce::MidiBuffer uiMidi;   // uiKeys events for this block (preallocated at prepare)

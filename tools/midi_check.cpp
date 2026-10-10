@@ -85,6 +85,8 @@ int main()
     {
         ShiftKeyProcessor p;
         p.setLayout (juce::JSON::parse (layoutJson), "test");
+        auto* eng = p.apvts.getParameter ("engine");   // delays below assume Signalsmith; round-trip checks it's restored by name
+        eng->setValueNotifyingHost (eng->convertTo0to1 ((float) juce::StringArray (engineNames, (int) std::size (engineNames)).indexOf ("Signalsmith")));
         for (bool playing : { false, true })
             for (int ch : { 1, 10 })
                 scenario (p, playing, ch);
@@ -94,6 +96,17 @@ int main()
         p.getStateInformation (state);
         ShiftKeyProcessor q;
         q.setStateInformation (state.getData(), (int) state.getSize());
+        CHECK (q.apvts.getParameter ("engine")->getCurrentValueAsText() == "Signalsmith");
+        {   // pre-ticket-28 project (no engineName): value indexes the legacy list, 0 = Signalsmith in any build
+            auto x = juce::AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize());
+            x->removeAttribute ("engineName");
+            x->getChildByAttribute ("id", "engine")->setAttribute ("value", 0);
+            juce::MemoryBlock old;
+            juce::AudioProcessor::copyXmlToBinary (*x, old);
+            ShiftKeyProcessor o;
+            o.setStateInformation (old.getData(), (int) old.getSize());
+            CHECK (o.apvts.getParameter ("engine")->getCurrentValueAsText() == "Signalsmith");
+        }
         scenario (q, true, 1);
 
         // Piano strip click (ticket 25): uiKeys note bypasses the channel filter and shifts like a played note.

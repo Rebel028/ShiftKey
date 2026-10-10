@@ -22,11 +22,15 @@ static double amp (const std::vector<float>& x, int c, double f)
 
 int main()
 {
-    const char* names[] = { "SS Default", "SS LowLat", "RB Live", "fat1", "fat1 Fast", "PSOLA" };
+    const char* names[] = { "SS Default", "SS LowLat", "RB Live", "fat1", "fat1 Fast", "PSOLA",
+#if SHIFTKEY_HAVE_PITCHWING
+                            "Pitchwing"
+#endif
+    };
     const float dirs[][2] = { { 0, 12 }, { 0, -12 }, { 12, 0 }, { -12, 0 } };
     // 24 phases over 1440 smp = one SS Default interval (3 LowLat intervals, ~2.8 RB blocks)
     int phases[24]; for (int i = 0; i < 24; ++i) phases[i] = i * 60;
-    for (int e = 0; e < 6; ++e)
+    for (int e = 0; e < (int) std::size (names); ++e)
         for (auto& d : dirs)
         {
             double sum = 0, mn = 1e9, mx = -1e9, wsum = 0; int lat = 0;
@@ -36,7 +40,10 @@ int main()
                 if (e < 2) p = std::make_unique<StretchShifter> (e == 1);
                 else if (e == 2) p = std::make_unique<RubberBandShifter>();
                 else if (e < 5) p = std::make_unique<Fat1Shifter> (e == 4);
-                else p = std::make_unique<PsolaShifter>(); // formant off (default)
+                else if (e == 5) p = std::make_unique<PsolaShifter>(); // formant off (default)
+#if SHIFTKEY_HAVE_PITCHWING
+                else p = std::make_unique<PitchwingShifter>();
+#endif
                 p->prepare (SR); // at 0 st, as the plugin does
                 lat = p->latencySamples();
                 std::vector<float> in (CH), out[2] = { std::vector<float> (CH), std::vector<float> (CH) }, y ((size_t) LEN);

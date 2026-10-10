@@ -25,7 +25,7 @@ function mock(type, msg) {
       paramInfo: {
         basePitch: info("Base Pitch", -24, 24, 0), fine: info("Fine", -100, 100, 0), mix: info("Mix", 0, 1, 1),
         formant: info("Formant", 0, 1, 0), dryAlign: info("Dry Alignment", 0, 1, 1),
-        engine: info("Engine", 0, 5, 0, ["Signalsmith", "Signalsmith LowLat", "Rubber Band", "Mono fat1", "Mono fat1 Fast", "Mono PSOLA"]),
+        engine: info("Engine", 0, 6, 0, ["Pitchwing", "Signalsmith", "Signalsmith LowLat", "Rubber Band", "Mono fat1", "Mono fat1 Fast", "Mono PSOLA"]),
         midiChannel: info("MIDI Channel", 0, 16, 0, ["Omni", ...Array.from({ length: 16 }, (_, i) => String(i + 1))]),
         mixLaw: info("Mix Law", 0, 1, 0, ["Linear", "Equal Power"]), quality: info("Quality", 0, 1, 0, ["Normal", "High"]),
       },

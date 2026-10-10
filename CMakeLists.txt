@@ -27,9 +27,20 @@ target_include_directories(mono-engines SYSTEM PUBLIC external)
 target_compile_definitions(mono-engines PRIVATE NOMINMAX _USE_MATH_DEFINES)
 target_link_libraries(mono-engines PUBLIC signalsmith-stretch)
 
+# Pitchwing LiveEngine (user's sibling project, optional): source subdirectory, not a vcpkg dep yet (no commits/license).
+option(SHIFTKEY_PITCHWING "Use Pitchwing if found at PITCHWING_DIR" ON)
+set(PITCHWING_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Pitchwing" CACHE PATH "Pitchwing source checkout")
+if(SHIFTKEY_PITCHWING AND EXISTS "${PITCHWING_DIR}/CMakeLists.txt")
+    add_subdirectory("${PITCHWING_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/pitchwing")
+    set(SHIFTKEY_HAVE_PITCHWING TRUE)
+    message(STATUS "Pitchwing: ${PITCHWING_DIR}")
+else()
+    message(STATUS "Pitchwing: not found at ${PITCHWING_DIR}, engine disabled")
+endif()
+
 juce_add_plugin(ShiftKey
-    COMPANY_NAME "llm-vst"
-    PLUGIN_MANUFACTURER_CODE Llmv
+    COMPANY_NAME "Rebel028"
+    PLUGIN_MANUFACTURER_CODE Rb28
     PLUGIN_CODE Shky
     PRODUCT_NAME "ShiftKey"
     FORMATS VST3
@@ -75,6 +86,13 @@ target_link_libraries(ShiftKey
 # Offline engine step-response harness (ticket 15)
 add_executable(pitch_offset tools/pitch_offset.cpp)
 target_link_libraries(pitch_offset PRIVATE signalsmith-stretch rubberband::rubberband mono-engines)
+
+if(SHIFTKEY_HAVE_PITCHWING)
+    foreach(t ShiftKey pitch_offset)
+        target_link_libraries(${t} PRIVATE pitchwing::pitchwing)
+        target_compile_definitions(${t} PRIVATE SHIFTKEY_HAVE_PITCHWING=1)
+    endforeach()
+endif()
 
 # Offline Layout JSON validation/clamping check (ticket 20)
 juce_add_console_app(layout_check)
