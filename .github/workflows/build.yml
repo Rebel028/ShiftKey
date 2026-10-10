@@ -1,0 +1,125 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  # release.yml reuses this workflow; the artifact output names the uploaded VST3 bundle.
+  workflow_call:
+    outputs:
+      artifact:
+        description: Name of the uploaded artifact holding ShiftKey.vst3
+        value: ${{ jobs.build.outputs.artifact }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      artifact: ${{ steps.name.outputs.artifact }}
+    env:
+      WEBVIEW2_VERSION: 1.0.3485.44  # version JUCE's FindWebView2.cmake recommends
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: name
+        run: echo "artifact=ShiftKey-vst3-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      # Forward-slash paths for CMake; vcpkg binary cache uses the files provider + actions/cache
+      # (vcpkg's x-gha provider was removed).
+      - name: Paths
+        run: |
+          t=$(cygpath -m "$RUNNER_TEMP")
+          echo "VCPKG_ROOT=$t/vcpkg" >> "$GITHUB_ENV"
+          echo "VCPKG_CACHE=$t/vcpkg-cache" >> "$GITHUB_ENV"
+          echo "VCPKG_BINARY_SOURCES=clear;files,$t/vcpkg-cache,readwrite" >> "$GITHUB_ENV"
+          echo "WEBVIEW2_DIR=$t/WebView2" >> "$GITHUB_ENV"
+
+      # vcpkg pinned to the manifest's builtin-baseline; full clone needed to resolve versions.
+      - name: Set up vcpkg
+        run: |
+          baseline=$(python -c "import json;print(json.load(open('vcpkg.json'))['builtin-baseline'])")
+          git clone https://github.com/microsoft/vcpkg "$VCPKG_ROOT"
+          git -C "$VCPKG_ROOT" checkout "$baseline"
+          "$VCPKG_ROOT/bootstrap-vcpkg.bat" -disableMetrics
+          mkdir -p "$VCPKG_CACHE"
+
+      - id: vcpkg-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.VCPKG_CACHE }}
+          key: vcpkg-x64-windows-static-md-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}
+          restore-keys: vcpkg-x64-windows-static-md-
+
+      # Static WebView2 loader, NuGet layout: <dir>/Microsoft.Web.WebView2.<ver>/build/native/...
+      - name: Fetch WebView2 SDK
+        shell: pwsh
+        run: |
+          $dir = $env:WEBVIEW2_DIR
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Invoke-WebRequest "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/$env:WEBVIEW2_VERSION" -OutFile "$dir/webview2.zip"
+          Expand-Archive "$dir/webview2.zip" "$dir/Microsoft.Web.WebView2.$env:WEBVIEW2_VERSION"
+          Remove-Item "$dir/webview2.zip"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      # CMake lists ui/dist files, so the bundle must exist before configure.
+      - name: Build UI
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      # pwsh, not bash: Git bash's /usr/bin/link.exe would shadow MSVC's link.exe.
+      # Pitchwing is a local sibling checkout, not available in CI.
+      - name: Configure
+        shell: pwsh
+        run: >
+          cmake -S . -B build/Release -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
+          -DJUCE_WEBVIEW2_PACKAGE_LOCATION="$env:WEBVIEW2_DIR"
+          -DSHIFTKEY_PITCHWING=OFF
+
+      # Save right after configure (vcpkg installs deps there) so a later build failure keeps the cache.
+      - if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.VCPKG_CACHE }}
+          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+
+      # Builds ShiftKey_VST3, pitch_offset, layout_check, midi_check.
+      - name: Build
+        shell: pwsh
+        run: cmake --build build/Release
+
+      - name: Checks
+        run: |
+          build/Release/layout_check_artefacts/Release/layout_check.exe
+          build/Release/midi_check.exe
+
+      # Copy the bundle under dist/ so the artifact keeps the ShiftKey.vst3/ top folder.
+      - name: Stage bundle
+        run: |
+          mkdir -p dist
+          cp -r build/Release/ShiftKey_artefacts/Release/VST3/ShiftKey.vst3 dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.name.outputs.artifact }}
+          path: dist/
+          if-no-files-found: error

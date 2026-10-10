@@ -1,0 +1,56 @@
+name: release
+
+on:
+  push:
+    branches: [master]
+    paths: [CMakeLists.txt]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.check.outputs.release }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          version=$(sed -nE 's/^project\(ShiftKey VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt)
+          if [ -z "$version" ]; then echo "::error::project(ShiftKey VERSION x.y.z) not found in CMakeLists.txt"; exit 1; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "v$version already tagged: version unchanged, nothing to release"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    uses: ./.github/workflows/build.yml
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: dist
+      - name: Zip bundle
+        working-directory: dist
+        run: zip -r "../ShiftKey-$TAG-win64-vst3.zip" ShiftKey.vst3
+      # gh creates the tag on the built commit.
+      - name: Create release
+        run: >
+          gh release create "$TAG" "ShiftKey-$TAG-win64-vst3.zip"
+          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "ShiftKey $TAG" --generate-notes
