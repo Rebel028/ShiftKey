@@ -6,3 +6,4 @@ ui/dist/
 .claude/
 .codex/
 .agents/
+skills-lock.json
