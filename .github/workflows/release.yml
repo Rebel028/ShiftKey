@@ -33,6 +33,7 @@ jobs:
     needs: version
     if: needs.version.outputs.release == 'true'
     uses: ./.github/workflows/build.yml
+    secrets: inherit  # PITCHWING_TOKEN; reusable workflows get no secrets otherwise
 
   release:
     needs: [version, build]

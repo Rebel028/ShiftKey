@@ -19,7 +19,7 @@ Steps on `windows-latest`:
      -DCMAKE_TOOLCHAIN_FILE=$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake
      -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
      -DJUCE_WEBVIEW2_PACKAGE_LOCATION=$RUNNER_TEMP/WebView2
-     -DSHIFTKEY_PITCHWING=OFF
+     -DSHIFTKEY_PITCHWING=ON|OFF -DPITCHWING_DIR=<workspace>/pitchwing
    cmake --build build/Release
    ```
 
@@ -41,7 +41,24 @@ Bump `project(ShiftKey VERSION ...)` in `CMakeLists.txt`, commit, push to `maste
 
 ## Secrets
 
-None. The workflows use the built-in `GITHUB_TOKEN` (`contents: write` in `release.yml` only).
+- `GITHUB_TOKEN` (built in; `contents: write` in `release.yml` only).
+- `PITCHWING_TOKEN` (optional): see below. `release.yml` calls `build.yml` with `secrets: inherit`, since reusable workflows get no secrets otherwise.
+
+## Pitchwing engine in CI
+
+Pitchwing (MIT-licensed) lives in the private repo `Rebel028/pitchwing`. If the repository secret `PITCHWING_TOKEN` exists, `build.yml` checks it out to `<workspace>/pitchwing` and configures with `-DSHIFTKEY_PITCHWING=ON -DPITCHWING_DIR=...`. Without the secret the checkout step is skipped and the build uses `-DSHIFTKEY_PITCHWING=OFF` (engine disabled), as before.
+
+`GITHUB_TOKEN` cannot do this: it is scoped to the repository running the workflow, so it cannot read another private repo, even one with the same owner.
+
+Set up the token:
+
+1. GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.
+2. Resource owner: your account. Repository access: Only select repositories → `pitchwing`.
+3. Permissions: Repository → Contents: Read-only (Metadata: Read-only is added automatically). Nothing else.
+4. Pick an expiry (e.g. 90 days or 1 year) and note it: once it expires the checkout step fails until the secret is replaced.
+5. In the ShiftKey repo: Settings → Secrets and variables → Actions → New repository secret, name `PITCHWING_TOKEN`, value = the token.
+
+Pull requests from forks never receive secrets, so they build without Pitchwing. The artifact name (`ShiftKey-vst3-<short sha>`) and release zip name do not change; check the Configure log line `Pitchwing: ...` to see whether the engine was included.
 
 ## Known gaps
 

@@ -36,3 +36,7 @@ Make ShiftKey buildable on Apple Silicon (VST3 + AU) without breaking the Window
 8. Apple Clang 17 compiles the vendored fat1 and helmholtz code, signalsmith and Pitchwing without errors. There is no `-ffast-math` anywhere, so the signalsmith-linear Apple Clang 16.0.0 `#error` should not fire.
 9. Pitchwing builds as a subdirectory on macOS (see Pitchwing `docs/apple-silicon.md`).
 10. The Homebrew `node` version (newer than CI's 20) builds the Vite UI.
+
+## Note 2026-10-10: CI Pitchwing
+
+Windows CI (`build.yml`) now checks out private `Rebel028/pitchwing` and builds with `SHIFTKEY_PITCHWING=ON` when repo secret `PITCHWING_TOKEN` (fine-grained PAT, Contents read) exists; otherwise OFF as before. Setup in `docs/ci.md`. No macOS CI job yet.

@@ -21,6 +21,8 @@ jobs:
       artifact: ${{ steps.name.outputs.artifact }}
     env:
       WEBVIEW2_VERSION: 1.0.3485.44  # version JUCE's FindWebView2.cmake recommends
+      # Secrets can't appear in step if:, so expose presence as env. Empty on forks / without the secret.
+      HAVE_PITCHWING: ${{ secrets.PITCHWING_TOKEN != '' }}
     defaults:
       run:
         shell: bash
@@ -39,6 +41,15 @@ jobs:
           echo "VCPKG_CACHE=$t/vcpkg-cache" >> "$GITHUB_ENV"
           echo "VCPKG_BINARY_SOURCES=clear;files,$t/vcpkg-cache,readwrite" >> "$GITHUB_ENV"
           echo "WEBVIEW2_DIR=$t/WebView2" >> "$GITHUB_ENV"
+          echo "PITCHWING_DIR=$(cygpath -m "$GITHUB_WORKSPACE")/pitchwing" >> "$GITHUB_ENV"
+
+      # Private repo: GITHUB_TOKEN can't read it, needs the PITCHWING_TOKEN PAT (docs/ci.md).
+      - if: env.HAVE_PITCHWING == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: Rebel028/pitchwing
+          token: ${{ secrets.PITCHWING_TOKEN }}
+          path: pitchwing
 
       # vcpkg pinned to the manifest's builtin-baseline; full clone needed to resolve versions.
       - name: Set up vcpkg
@@ -84,7 +95,7 @@ jobs:
           arch: x64
 
       # pwsh, not bash: Git bash's /usr/bin/link.exe would shadow MSVC's link.exe.
-      # Pitchwing is a local sibling checkout, not available in CI.
+      # Pitchwing only when the checkout above ran (PITCHWING_TOKEN set).
       - name: Configure
         shell: pwsh
         run: >
@@ -93,7 +104,8 @@ jobs:
           -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
           -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
           -DJUCE_WEBVIEW2_PACKAGE_LOCATION="$env:WEBVIEW2_DIR"
-          -DSHIFTKEY_PITCHWING=OFF
+          -DSHIFTKEY_PITCHWING=${{ env.HAVE_PITCHWING == 'true' && 'ON' || 'OFF' }}
+          -DPITCHWING_DIR="$env:PITCHWING_DIR"
           -DSHIFTKEY_COPY_PLUGIN=OFF
 
       # Save right after configure (vcpkg installs deps there) so a later build failure keeps the cache.
