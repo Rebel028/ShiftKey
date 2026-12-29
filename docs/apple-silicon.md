@@ -38,11 +38,11 @@ export VCPKG_ROOT=~/vcpkg   # build.sh uses $HOME/vcpkg by default
 
 ## 4. Pitchwing engine (optional)
 
-To include the Pitchwing engine, clone it next to this repo so CMake finds it at `../Pitchwing`:
+To include the [Pitchwing](https://github.com/Rebel028/Pitchwing) engine, clone it next to this repo so CMake finds it at `../Pitchwing`:
 
 ```sh
 cd ..                       # the folder that holds ShiftKey/
-git clone <pitchwing-repo-url> Pitchwing
+git clone https://github.com/Rebel028/Pitchwing Pitchwing
 cd ShiftKey
 ```
 
